@@ -134,3 +134,10 @@ xss:
   excludes: /system/notice
   # 匹配链接
   urlPatterns: /system/*,/monitor/*,/tool/*
+
+#Minio
+minio:
+  url:   http://127.0.0.1:9000/
+  accessKey:   root
+  secretKey:   12345678
+  bucketName:  corpus
