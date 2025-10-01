@@ -218,6 +218,14 @@
                 <version>${ruoyi.version}</version>
             </dependency>
 
+            <!-- 管理模块  2024.05.22 添加-->
+            <dependency>
+                <groupId>com.ruoyi</groupId>
+                <artifactId>ruoyi-module</artifactId>
+                <version>${ruoyi.version}</version>
+            </dependency>
+
+
 
         </dependencies>
     </dependencyManagement>
@@ -229,6 +237,7 @@
         <module>ruoyi-quartz</module>
         <module>ruoyi-generator</module>
         <module>ruoyi-common</module>
+        <module>ruoyi-module</module>
     </modules>
     <packaging>pom</packaging>
 

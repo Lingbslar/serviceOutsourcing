@@ -137,7 +137,7 @@ xss:
 
 #Minio
 minio:
-  url:   http://127.0.0.1:9000/
-  accessKey:   root
-  secretKey:   12345678
-  bucketName:  corpus
+  url: http://127.0.0.1:9005
+  accessKey: root
+  secretKey: 12345678
+  bucketName: corpus

@@ -1,6 +1,7 @@
 package com.ruoyi.common.utils;
 
 import io.minio.*;
+import io.minio.messages.Item;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -15,6 +16,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URLEncoder;
+import java.util.*;
 
 @Data
 @AllArgsConstructor
@@ -177,6 +179,90 @@ public class MinioTemplate {
                     e.printStackTrace();
                 }
             }
+        }
+    }
+
+    // MinioTemplate.java
+
+    //----------------------------------------------------
+    // 【新增】列出存储桶中的所有对象（文件列表）
+    //----------------------------------------------------
+    /**
+     * 列出存储桶中的所有对象（文件列表）
+     *
+     * @return 包含对象信息的列表，其中 key "objectName" 为文件在MinIO中的唯一标识符
+     */
+    @SneakyThrows
+    public List<Map<String, Object>> listObjects() {
+        // 判断桶是否存在
+        if (!existBucket(bucketName)) {
+            return Collections.emptyList(); // 如果桶不存在，返回空列表
+        }
+
+        // 设置 recursive(true) 递归遍历所有子目录
+        Iterable<Result<Item>> results = minioClient.listObjects(
+                ListObjectsArgs.builder()
+                        .bucket(bucketName)
+                        .recursive(true)
+                        .build());
+
+        List<Map<String, Object>> objectList = new ArrayList<>();
+
+        // 遍历结果并提取关键信息
+        for (Result<Item> result : results) {
+            Item item = result.get();
+            // 排除目录
+            if (item.isDir()) {
+                continue;
+            }
+
+            Map<String, Object> objectInfo = new HashMap<>();
+
+            String objectName = item.objectName();
+            // 【核心标识符】：这个值就是前端选中文件后需要传回给后端的
+            objectInfo.put("objectName", objectName);
+            objectInfo.put("size", item.size());
+            objectInfo.put("lastModified", item.lastModified());
+
+            // 构造文件访问 URL (方便前端直接预览)
+            String fileAccessUrl = getObjectUrl(objectName);
+            objectInfo.put("accessUrl", fileAccessUrl);
+
+            objectList.add(objectInfo);
+        }
+
+        return objectList;
+    }
+
+    // MinioTemplate.java
+
+    //----------------------------------------------------
+    // 【新增】替换文件（本质是覆盖上传）
+    //----------------------------------------------------
+    /**
+     * 替换 MinIO 中的指定文件（覆盖旧文件）
+     *
+     * @param objectName 待替换的文件在MinIO中的路径（即旧文件的 objectName）
+     * @param newFile 新的 MultipartFile 文件对象
+     * @return 替换是否成功
+     */
+    @SneakyThrows
+    public boolean replaceObject(String objectName, MultipartFile newFile) {
+        // 2. 调用 putObject 覆盖上传
+        // 传入 objectName 即可覆盖，无需 MinIO SDK 额外方法
+        try (InputStream inputStream = newFile.getInputStream()) {
+            minioClient.putObject(
+                    PutObjectArgs.builder()
+                            .bucket(bucketName)
+                            .object(objectName)
+                            // 使用旧的 objectName
+                            .stream(inputStream, newFile.getSize(), -1)
+                            .contentType(newFile.getContentType())
+                            .build());
+            return true;
+        } catch (Exception e) {
+            e.printStackTrace();
+            return false;
         }
     }
 

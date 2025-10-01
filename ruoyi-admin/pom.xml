@@ -67,6 +67,13 @@
             <version>7.1.0</version>
         </dependency>
 
+        <!-- 管理模块  2024.05.22 添加-->
+        <dependency>
+            <groupId>com.ruoyi</groupId>
+            <artifactId>ruoyi-module</artifactId>
+            <version>${ruoyi.version}</version>
+        </dependency>
+
     </dependencies>
 
     <build>
