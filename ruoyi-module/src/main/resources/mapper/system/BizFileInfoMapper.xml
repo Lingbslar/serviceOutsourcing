@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.BizFileInfoMapper">
+    
+    <resultMap type="BizFileInfo" id="BizFileInfoResult">
+        <result property="fileId"    column="file_id"    />
+        <result property="objectName"    column="object_name"    />
+        <result property="originalName"    column="original_name"    />
+        <result property="bucketName"    column="bucket_name"    />
+        <result property="fileSize"    column="file_size"    />
+        <result property="contentType"    column="content_type"    />
+        <result property="deptId"    column="dept_id"    />
+        <result property="createBy"    column="create_by"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateBy"    column="update_by"    />
+        <result property="updateTime"    column="update_time"    />
+        <result property="remark"    column="remark"    />
+        <result property="delFlag"    column="del_flag"    />
+    </resultMap>
+
+    <sql id="selectBizFileInfoVo">
+        select file_id, object_name, original_name, bucket_name, file_size, content_type, dept_id, create_by, create_time, update_by, update_time, remark, del_flag from biz_file_info
+    </sql>
+
+    <select id="selectBizFileInfoList" parameterType="BizFileInfo" resultMap="BizFileInfoResult">
+        SELECT
+        -- 仅选择列表展示所需的关键字段
+        f.file_id,
+        f.original_name,
+        f.file_size,
+        f.content_type,
+        f.dept_id,
+        f.create_by,
+        f.create_time,
+        f.remark,
+        f.object_name  -- 必须保留，用于下载/删除
+        FROM biz_file_info f
+        WHERE f.del_flag = '0'
+        -- 核心：RuoYi 的数据权限 SQL 注入点
+        ${params.dataScope}
+
+        <if test="originalName != null and originalName != ''">
+            AND f.original_name like concat('%', #{originalName}, '%')
+        </if>
+
+        <if test="fileTypeFilter != null and fileTypeFilter != ''">
+            AND f.content_type like concat('%', #{fileTypeFilter}, '%')
+        </if>
+
+        <if test="params.beginTime != null and params.beginTime != ''">
+            AND date_format(f.create_time,'%y%m%d') &gt;= date_format(#{params.beginTime},'%y%m%d')
+        </if>
+        <if test="params.endTime != null and params.endTime != ''">
+            AND date_format(f.create_time,'%y%m%d') &lt;= date_format(#{params.endTime},'%y%m%d')
+        </if>
+
+        <if test="deptIds != null and deptIds.length > 0">
+            AND f.dept_id IN
+            <foreach collection="deptIds" item="deptId" open="(" separator="," close=")">
+                #{deptId}
+            </foreach>
+        </if>
+
+        -- 5. 默认倒序排序（按上传时间）
+        ORDER BY f.create_time DESC
+    </select>
+    
+    <select id="selectBizFileInfoByFileId" parameterType="Long" resultMap="BizFileInfoResult">
+        <include refid="selectBizFileInfoVo"/>
+        where file_id = #{fileId}
+    </select>
+
+    <insert id="insertBizFileInfo" parameterType="BizFileInfo" useGeneratedKeys="true" keyProperty="fileId">
+        insert into biz_file_info
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="objectName != null and objectName != ''">object_name,</if>
+            <if test="originalName != null and originalName != ''">original_name,</if>
+            <if test="bucketName != null and bucketName != ''">bucket_name,</if>
+            <if test="fileSize != null">file_size,</if>
+            <if test="contentType != null">content_type,</if>
+            <if test="deptId != null">dept_id,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="remark != null">remark,</if>
+            <if test="delFlag != null">del_flag,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="objectName != null and objectName != ''">#{objectName},</if>
+            <if test="originalName != null and originalName != ''">#{originalName},</if>
+            <if test="bucketName != null and bucketName != ''">#{bucketName},</if>
+            <if test="fileSize != null">#{fileSize},</if>
+            <if test="contentType != null">#{contentType},</if>
+            <if test="deptId != null">#{deptId},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="delFlag != null">#{delFlag},</if>
+         </trim>
+    </insert>
+
+    <update id="updateBizFileInfo" parameterType="BizFileInfo">
+        update biz_file_info
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="objectName != null and objectName != ''">object_name = #{objectName},</if>
+            <if test="originalName != null and originalName != ''">original_name = #{originalName},</if>
+            <if test="bucketName != null and bucketName != ''">bucket_name = #{bucketName},</if>
+            <if test="fileSize != null">file_size = #{fileSize},</if>
+            <if test="contentType != null">content_type = #{contentType},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="delFlag != null">del_flag = #{delFlag},</if>
+        </trim>
+        where file_id = #{fileId}
+    </update>
+
+    <delete id="deleteBizFileInfoByFileId" parameterType="Long">
+        delete from biz_file_info where file_id = #{fileId}
+    </delete>
+
+    <delete id="deleteBizFileInfoByFileIds" parameterType="String">
+        delete from biz_file_info where file_id in 
+        <foreach item="fileId" collection="array" open="(" separator="," close=")">
+            #{fileId}
+        </foreach>
+    </delete>
+</mapper>

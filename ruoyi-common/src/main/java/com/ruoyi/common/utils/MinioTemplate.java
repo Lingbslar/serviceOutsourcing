@@ -16,6 +16,8 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.URLEncoder;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @Data
@@ -265,6 +267,25 @@ public class MinioTemplate {
             return false;
         }
     }
+
+    /**
+     * 【新增】按天生成文件存储路径
+     * 格式为：yyyy/MM/dd/UUID.ext
+     * @param fileExt 文件扩展名，例如 .jpg
+     * @return 存储路径
+     */
+    public String generateObjectName(String fileExt) {
+        // 1. 获取当前日期，格式化为 yyyy/MM/dd
+        LocalDate today = LocalDate.now();
+        String datePath = today.format(DateTimeFormatter.ofPattern("yyyy/MM/dd"));
+
+        // 2. 生成UUID
+        String uuid = UUID.randomUUID().toString().replace("-", "");
+
+        // 3. 组合路径：例如：2025/10/04/a1b2c3d4.docx
+        return datePath + "/" + uuid + fileExt;
+    }
+
 
 
 }
