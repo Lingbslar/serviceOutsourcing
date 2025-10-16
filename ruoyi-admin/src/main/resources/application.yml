@@ -141,3 +141,25 @@ minio:
   accessKey: root
   secretKey: 12345678
   bucketName: corpus
+
+#  sk-76a0b21f4db24bfaaeae6db609941789
+#llm:
+#  deepseek:
+#    api-key: sk-76a0b21f4db24bfaaeae6db609941789 # 【重要】替换为你的 DeepSeek API Key
+#    base-url: https://api.deepseek.com/v1 # DeepSeek API 基础地址
+#    model: deepseek-chat # 使用的模型名称，如 deepseek-chat
+#    context-timeout: 30m
+
+#    deepseek:
+#      api:
+#        base-url: https://api.deepseek.com/v1
+#        key: sk-76a0b21f4db24bfaaeae6db609941789
+#        model: deepseek-chat
+#        timeout: 30000
+
+deepseek:
+  api:
+    base-url: https://api.deepseek.com/v1
+    key: sk-76a0b21f4db24bfaaeae6db609941789
+    model: deepseek-chat
+    timeout: 30000
