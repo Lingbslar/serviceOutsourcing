@@ -1,0 +1,52 @@
+package com.ruoyi.system.controller;
+
+import com.ruoyi.common.core.controller.BaseController;
+import com.ruoyi.common.core.domain.AjaxResult;
+import com.ruoyi.system.domain.LlmEvaluationResponse;
+import com.ruoyi.system.service.ILlmEvaluationService;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * 大模型评测控制器
+ * 负责处理前端请求，触发AI对特定问题的回答生成流程。
+ */
+@RestController
+@RequestMapping("/system/llm/evaluation")
+public class LlmEvaluationController extends BaseController {
+
+    @Autowired
+    private ILlmEvaluationService llmEvaluationService;
+
+    /**
+     * 接口路径: /system/llm/evaluation/generateAnswer
+     * 功能: 根据问题ID，提取文档和问题内容，调用大模型生成短回答和长回答。
+     *
+     * @param questionId 待评测问题的ID
+     * @return 包含AI生成的短回答、长回答以及用于生成回答的Prompt内容的AjaxResult
+     */
+    @GetMapping("/generateAnswer")
+    public AjaxResult generateAnswer(@RequestParam Long questionId) {
+        try {
+            // 1. 调用业务层方法，该方法会完成数据提取、Prompt格式化和两次AI调用
+            // 假设 LlmEvaluationResponse DTO 及其 Service 层已被更新，以包含 shortPrompt 和 longPrompt 字段
+            LlmEvaluationResponse response = llmEvaluationService.evaluateQuestion(questionId);
+
+            // 2. 成功返回，数据部分包含 LlmEvaluationResponse 对象
+            // 前端接收到后，可以通过 data.shortAnswer, data.longAnswer, data.shortPrompt 和 data.longPrompt 获取对应结果
+            return AjaxResult.success("AI回答生成成功，Prompt已包含在响应中", response);
+
+        } catch (IllegalArgumentException e) {
+            // 处理业务异常（例如：未找到问题ID）
+            logger.error("评测问题数据错误: {}", e.getMessage());
+            return AjaxResult.error(e.getMessage());
+        } catch (Exception e) {
+            // 处理系统或API调用异常
+            logger.error("AI回答生成失败，系统异常: {}", e.getMessage());
+            return AjaxResult.error("AI服务处理异常，请联系管理员。");
+        }
+    }
+}
