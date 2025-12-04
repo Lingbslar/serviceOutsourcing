@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.LlmEvaluationQuestionMapper">
+    
+    <resultMap type="LlmEvaluationQuestion" id="LlmEvaluationQuestionResult">
+        <result property="questionId"    column="question_id"    />
+        <result property="questionTopic"    column="question_topic"    />
+        <result property="questionContent"    column="question_content"    />
+        <result property="referenceAnswer"    column="reference_answer"    />
+        <result property="longAnswer"    column="long_answer"    />
+        <result property="documentExtracted"    column="document_extracted"    />
+        <result property="createBy"    column="create_by"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="updateBy"    column="update_by"    />
+        <result property="updateTime"    column="update_time"    />
+        <result property="remark"    column="remark"    />
+    </resultMap>
+
+    <sql id="selectLlmEvaluationQuestionVo">
+        select question_id, question_topic, question_content, reference_answer, long_answer, document_extracted, create_by, create_time, update_by, update_time, remark from llm_evaluation_question
+    </sql>
+
+    <select id="selectLlmEvaluationQuestionList" parameterType="LlmEvaluationQuestion" resultMap="LlmEvaluationQuestionResult">
+        <include refid="selectLlmEvaluationQuestionVo"/>
+        <where>  
+            <if test="questionTopic != null  and questionTopic != ''"> and question_topic = #{questionTopic}</if>
+            <if test="questionContent != null  and questionContent != ''"> and question_content = #{questionContent}</if>
+            <if test="referenceAnswer != null  and referenceAnswer != ''"> and reference_answer = #{referenceAnswer}</if>
+            <if test="longAnswer != null  and longAnswer != ''"> and long_answer = #{longAnswer}</if>
+            <if test="documentExtracted != null  and documentExtracted != ''"> and document_extracted = #{documentExtracted}</if>
+        </where>
+    </select>
+    
+    <select id="selectLlmEvaluationQuestionByQuestionId" parameterType="Long" resultMap="LlmEvaluationQuestionResult">
+        <include refid="selectLlmEvaluationQuestionVo"/>
+        where question_id = #{questionId}
+    </select>
+
+    <insert id="insertLlmEvaluationQuestion" parameterType="LlmEvaluationQuestion" useGeneratedKeys="true" keyProperty="questionId">
+        insert into llm_evaluation_question
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="questionTopic != null">question_topic,</if>
+            <if test="questionContent != null and questionContent != ''">question_content,</if>
+            <if test="referenceAnswer != null">reference_answer,</if>
+            <if test="longAnswer != null">long_answer,</if>
+            <if test="documentExtracted != null">document_extracted,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="updateBy != null">update_by,</if>
+            <if test="updateTime != null">update_time,</if>
+            <if test="remark != null">remark,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="questionTopic != null">#{questionTopic},</if>
+            <if test="questionContent != null and questionContent != ''">#{questionContent},</if>
+            <if test="referenceAnswer != null">#{referenceAnswer},</if>
+            <if test="longAnswer != null">#{longAnswer},</if>
+            <if test="documentExtracted != null">#{documentExtracted},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="updateBy != null">#{updateBy},</if>
+            <if test="updateTime != null">#{updateTime},</if>
+            <if test="remark != null">#{remark},</if>
+         </trim>
+    </insert>
+
+    <update id="updateLlmEvaluationQuestion" parameterType="LlmEvaluationQuestion">
+        update llm_evaluation_question
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="questionTopic != null">question_topic = #{questionTopic},</if>
+            <if test="questionContent != null and questionContent != ''">question_content = #{questionContent},</if>
+            <if test="referenceAnswer != null">reference_answer = #{referenceAnswer},</if>
+            <if test="longAnswer != null">long_answer = #{longAnswer},</if>
+            <if test="documentExtracted != null">document_extracted = #{documentExtracted},</if>
+            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="updateBy != null">update_by = #{updateBy},</if>
+            <if test="updateTime != null">update_time = #{updateTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+        </trim>
+        where question_id = #{questionId}
+    </update>
+
+    <delete id="deleteLlmEvaluationQuestionByQuestionId" parameterType="Long">
+        delete from llm_evaluation_question where question_id = #{questionId}
+    </delete>
+
+    <delete id="deleteLlmEvaluationQuestionByQuestionIds" parameterType="String">
+        delete from llm_evaluation_question where question_id in 
+        <foreach item="questionId" collection="array" open="(" separator="," close=")">
+            #{questionId}
+        </foreach>
+    </delete>
+</mapper>

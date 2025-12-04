@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+"http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.ruoyi.system.mapper.BizLlmEvaluationRecordMapper">
+    
+    <resultMap type="BizLlmEvaluationRecord" id="BizLlmEvaluationRecordResult">
+        <result property="recordId"    column="record_id"    />
+        <result property="taskName"    column="task_name"    />
+        <result property="modelName"    column="model_name"    />
+        <result property="evaluationMethod"    column="evaluation_method"    />
+        <result property="finalScore"    column="final_score"    />
+        <result property="isPromptTuned"    column="is_prompt_tuned"    />
+        <result property="datasetFileId"    column="dataset_file_id"    />
+        <result property="inputPrompt"    column="input_prompt"    />
+        <result property="modelOutputResult"    column="model_output_result"    />
+        <result property="deptId"    column="dept_id"    />
+        <result property="createBy"    column="create_by"    />
+        <result property="createTime"    column="create_time"    />
+        <result property="remark"    column="remark"    />
+        <result property="delFlag"    column="del_flag"    />
+    </resultMap>
+
+    <sql id="selectBizLlmEvaluationRecordVo">
+        select record_id, task_name, model_name, evaluation_method, final_score, is_prompt_tuned, dataset_file_id, input_prompt, model_output_result, dept_id, create_by, create_time, remark, del_flag from biz_llm_evaluation_record
+    </sql>
+
+    <select id="selectBizLlmEvaluationRecordList" parameterType="BizLlmEvaluationRecord" resultMap="BizLlmEvaluationRecordResult">
+        <include refid="selectBizLlmEvaluationRecordVo"/>
+        <where>  
+            <if test="taskName != null  and taskName != ''"> and task_name like concat('%', #{taskName}, '%')</if>
+            <if test="modelName != null  and modelName != ''"> and model_name like concat('%', #{modelName}, '%')</if>
+            <if test="evaluationMethod != null  and evaluationMethod != ''"> and evaluation_method = #{evaluationMethod}</if>
+            <if test="finalScore != null "> and final_score = #{finalScore}</if>
+            <if test="isPromptTuned != null  and isPromptTuned != ''"> and is_prompt_tuned = #{isPromptTuned}</if>
+            <if test="datasetFileId != null "> and dataset_file_id = #{datasetFileId}</if>
+            <if test="deptId != null "> and dept_id = #{deptId}</if>
+        </where>
+    </select>
+    
+    <select id="selectBizLlmEvaluationRecordByRecordId" parameterType="Long" resultMap="BizLlmEvaluationRecordResult">
+        <include refid="selectBizLlmEvaluationRecordVo"/>
+        where record_id = #{recordId}
+    </select>
+
+    <insert id="insertBizLlmEvaluationRecord" parameterType="BizLlmEvaluationRecord" useGeneratedKeys="true" keyProperty="recordId">
+        insert into biz_llm_evaluation_record
+        <trim prefix="(" suffix=")" suffixOverrides=",">
+            <if test="taskName != null and taskName != ''">task_name,</if>
+            <if test="modelName != null and modelName != ''">model_name,</if>
+            <if test="evaluationMethod != null and evaluationMethod != ''">evaluation_method,</if>
+            <if test="finalScore != null">final_score,</if>
+            <if test="isPromptTuned != null and isPromptTuned != ''">is_prompt_tuned,</if>
+            <if test="datasetFileId != null">dataset_file_id,</if>
+            <if test="inputPrompt != null and inputPrompt != ''">input_prompt,</if>
+            <if test="modelOutputResult != null and modelOutputResult != ''">model_output_result,</if>
+            <if test="deptId != null">dept_id,</if>
+            <if test="createBy != null">create_by,</if>
+            <if test="createTime != null">create_time,</if>
+            <if test="remark != null">remark,</if>
+            <if test="delFlag != null and delFlag != ''">del_flag,</if>
+         </trim>
+        <trim prefix="values (" suffix=")" suffixOverrides=",">
+            <if test="taskName != null and taskName != ''">#{taskName},</if>
+            <if test="modelName != null and modelName != ''">#{modelName},</if>
+            <if test="evaluationMethod != null and evaluationMethod != ''">#{evaluationMethod},</if>
+            <if test="finalScore != null">#{finalScore},</if>
+            <if test="isPromptTuned != null and isPromptTuned != ''">#{isPromptTuned},</if>
+            <if test="datasetFileId != null">#{datasetFileId},</if>
+            <if test="inputPrompt != null and inputPrompt != ''">#{inputPrompt},</if>
+            <if test="modelOutputResult != null and modelOutputResult != ''">#{modelOutputResult},</if>
+            <if test="deptId != null">#{deptId},</if>
+            <if test="createBy != null">#{createBy},</if>
+            <if test="createTime != null">#{createTime},</if>
+            <if test="remark != null">#{remark},</if>
+            <if test="delFlag != null and delFlag != ''">#{delFlag},</if>
+         </trim>
+    </insert>
+
+    <update id="updateBizLlmEvaluationRecord" parameterType="BizLlmEvaluationRecord">
+        update biz_llm_evaluation_record
+        <trim prefix="SET" suffixOverrides=",">
+            <if test="taskName != null and taskName != ''">task_name = #{taskName},</if>
+            <if test="modelName != null and modelName != ''">model_name = #{modelName},</if>
+            <if test="evaluationMethod != null and evaluationMethod != ''">evaluation_method = #{evaluationMethod},</if>
+            <if test="finalScore != null">final_score = #{finalScore},</if>
+            <if test="isPromptTuned != null and isPromptTuned != ''">is_prompt_tuned = #{isPromptTuned},</if>
+            <if test="datasetFileId != null">dataset_file_id = #{datasetFileId},</if>
+            <if test="inputPrompt != null and inputPrompt != ''">input_prompt = #{inputPrompt},</if>
+            <if test="modelOutputResult != null and modelOutputResult != ''">model_output_result = #{modelOutputResult},</if>
+            <if test="deptId != null">dept_id = #{deptId},</if>
+            <if test="createBy != null">create_by = #{createBy},</if>
+            <if test="createTime != null">create_time = #{createTime},</if>
+            <if test="remark != null">remark = #{remark},</if>
+            <if test="delFlag != null and delFlag != ''">del_flag = #{delFlag},</if>
+        </trim>
+        where record_id = #{recordId}
+    </update>
+
+    <delete id="deleteBizLlmEvaluationRecordByRecordId" parameterType="Long">
+        delete from biz_llm_evaluation_record where record_id = #{recordId}
+    </delete>
+
+    <delete id="deleteBizLlmEvaluationRecordByRecordIds" parameterType="String">
+        delete from biz_llm_evaluation_record where record_id in 
+        <foreach item="recordId" collection="array" open="(" separator="," close=")">
+            #{recordId}
+        </foreach>
+    </delete>
+</mapper>
