@@ -1,10 +1,12 @@
 package com.ruoyi.system.domain;
 
 import java.io.Serializable;
+import java.math.BigDecimal; // 引入 BigDecimal
+import java.util.Map;
 
 /**
  * 大模型评测响应 DTO
- * 包含AI生成的短回答、长回答，以及生成这些回答所使用的完整 Prompt。
+ * 包含AI生成的短回答、长回答，以及生成这些回答所使用的完整 Prompt 和 评测结果。
  */
 public class LlmEvaluationResponse implements Serializable {
 
@@ -21,6 +23,12 @@ public class LlmEvaluationResponse implements Serializable {
 
     /** 生成长回答时使用的完整 Prompt */
     private String longPrompt;
+
+    /** 评测结果集合，Key为评测方法名 (如: BLEU, ROUGE)，Value为LLM返回的JSON字符串 */
+    private Map<String, String> evaluationResults;
+
+    /** 最终平均评测得分 (BLEU, ROUGE, CharF, BERTScore的平均值) */
+    private BigDecimal finalAverageScore;
 
     // 默认构造函数
     public LlmEvaluationResponse() {
@@ -64,5 +72,22 @@ public class LlmEvaluationResponse implements Serializable {
 
     public void setLongPrompt(String longPrompt) {
         this.longPrompt = longPrompt;
+    }
+
+    public Map<String, String> getEvaluationResults() {
+        return evaluationResults;
+    }
+
+    public void setEvaluationResults(Map<String, String> evaluationResults) {
+        this.evaluationResults = evaluationResults;
+    }
+
+    // 新增 finalAverageScore 的 Getter 和 Setter
+    public BigDecimal getFinalAverageScore() {
+        return finalAverageScore;
+    }
+
+    public void setFinalAverageScore(BigDecimal finalAverageScore) {
+        this.finalAverageScore = finalAverageScore;
     }
 }
