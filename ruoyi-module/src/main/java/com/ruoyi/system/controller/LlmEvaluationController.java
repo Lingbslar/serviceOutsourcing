@@ -5,10 +5,15 @@ import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.system.domain.LlmEvaluationResponse;
 import com.ruoyi.system.service.ILlmEvaluationService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+// 导入权限和日志注解
+import com.ruoyi.common.annotation.Log;
+import com.ruoyi.common.enums.BusinessType;
 
 /**
  * 大模型评测控制器
@@ -16,6 +21,8 @@ import org.springframework.web.bind.annotation.RestController;
  */
 @RestController
 @RequestMapping("/system/llm/evaluation")
+// 1. 模块访问权限控制：用户需要 'system:llm:evaluation:list' 权限才能访问此模块的接口
+@PreAuthorize("@ss.hasPermi('system:llm:evaluation:list')")
 public class LlmEvaluationController extends BaseController {
 
     @Autowired
@@ -28,6 +35,10 @@ public class LlmEvaluationController extends BaseController {
      * @param questionId 待评测问题的ID
      * @return 包含AI生成的短回答、长回答以及用于生成回答的Prompt内容的AjaxResult
      */
+    // 2. 接口操作权限控制：用户需要 'system:llm:evaluation:generateAnswer' 权限才能执行此操作
+    @PreAuthorize("@ss.hasPermi('system:llm:evaluation:generateAnswer')")
+    // 3. 操作日志记录：记录用户执行 AI 评测生成操作
+    @Log(title = "AI评测生成", businessType = BusinessType.OTHER)
     @GetMapping("/generateAnswer")
     public AjaxResult generateAnswer(@RequestParam Long questionId) {
         try {

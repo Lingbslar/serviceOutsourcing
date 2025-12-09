@@ -35,7 +35,7 @@ public class BizFileInfoController extends BaseController
     private MinioTemplate minioTemplate;
 
     @Autowired
-    private IBizFileInfoService bizFileInfoService; // 【注入文件元数据Service】
+    private IBizFileInfoService bizFileInfoService;
 
     @Value("${minio.url}")
     private String minioBaseUrl;
@@ -110,7 +110,7 @@ public class BizFileInfoController extends BaseController
 
         // 4. 将 URL 添加到返回结果中
         AjaxResult result = AjaxResult.success(fileInfo);
-        result.put("previewUrl", fileAccessUrl); // 【新增字段】
+        result.put("previewUrl", fileAccessUrl);
 
         return result;
     }

@@ -1,12 +1,17 @@
 package com.ruoyi.system.controller;
 
 import com.ruoyi.common.core.controller.BaseController;
+import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.system.service.ILlmPromptOptimizationService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+// 导入权限和日志注解
+import com.ruoyi.common.annotation.Log;
+import com.ruoyi.common.enums.BusinessType;
+
 import java.io.Serializable;
-import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -15,8 +20,10 @@ import java.util.Map;
  */
 @RestController
 @RequestMapping("/llm/prompt/optimization")
-public class LlmPromptOptimizationController {
-    // 假设 RuoYi 的 Controller 需要继承 BaseController，这里省略具体继承，仅保留核心逻辑。
+// 1. 继承 BaseController
+// 2. 模块访问权限控制：用户需要 'system:llm:optimization:list' 权限才能访问此模块的接口
+@PreAuthorize("@ss.hasPermi('system:llm:optimization:list')")
+public class LlmPromptOptimizationController extends BaseController {
 
     @Autowired
     private ILlmPromptOptimizationService llmPromptOptimizationService;
@@ -44,15 +51,16 @@ public class LlmPromptOptimizationController {
      * @param request 包含 questionId 和 initialPrompt 的请求体
      * @return 优化结果，返回标准的 RuoYi JSON 结构
      */
+    // 3. 接口操作权限控制：用户需要 'system:llm:optimization:optimize' 权限才能执行此操作
+    @PreAuthorize("@ss.hasPermi('system:llm:optimization:optimize')")
+    // 4. 操作日志记录：记录用户执行 Prompt 优化操作
+    @Log(title = "Prompt自动优化", businessType = BusinessType.OTHER)
     @PostMapping("/optimize")
-    public Map<String, Object> optimizePrompt(@RequestBody PromptOptimizationRequest request) {
-        // 使用 Map 来模拟 RuoYi 的 AjaxResult 结构
-        Map<String, Object> response = new HashMap<>();
+    public AjaxResult optimizePrompt(@RequestBody PromptOptimizationRequest request) {
+        // 使用 RuoYi 标准的 AjaxResult 作为返回类型
 
         if (request.getQuestionId() == null || request.getInitialPrompt() == null || request.getInitialPrompt().isEmpty()) {
-            response.put("code", 500);
-            response.put("msg", "请求参数 questionId 和 initialPrompt 不能为空");
-            return response;
+            return AjaxResult.error("请求参数 questionId 和 initialPrompt 不能为空");
         }
 
         try {
@@ -63,21 +71,18 @@ public class LlmPromptOptimizationController {
             );
 
             // 成功响应
-            response.put("code", 200);
-            response.put("msg", "Prompt 优化评测流程启动成功并完成。");
-            response.put("data", result);
+            return AjaxResult.success("Prompt 优化评测流程启动成功并完成。", result);
 
         } catch (IllegalArgumentException e) {
             // 处理参数相关的业务异常，如问题 ID 不存在
-            response.put("code", 500);
-            response.put("msg", "业务参数错误: " + e.getMessage());
+            logger.error("Prompt 优化业务参数错误: {}", e.getMessage());
+            return AjaxResult.error("业务参数错误: " + e.getMessage());
         } catch (Exception e) {
             // 处理其他系统或服务调用异常
-            response.put("code", 500);
-            response.put("msg", "Prompt 优化过程中发生系统错误: " + e.getMessage());
+            logger.error("Prompt 优化过程中发生系统错误: {}", e.getMessage());
+            // 记录异常堆栈信息
             e.printStackTrace();
+            return AjaxResult.error("Prompt 优化过程中发生系统错误，请联系管理员。");
         }
-
-        return response;
     }
 }

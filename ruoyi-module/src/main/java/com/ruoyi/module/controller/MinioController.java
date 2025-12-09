@@ -1,13 +1,18 @@
 package com.ruoyi.module.controller;
 
+import com.ruoyi.common.core.controller.BaseController; // 引入 BaseController
 import com.ruoyi.common.core.domain.AjaxResult;
 import com.ruoyi.common.utils.MinioTemplate;
 import com.ruoyi.common.utils.StringUtils;
+// 引入权限和日志注解
+import com.ruoyi.common.annotation.Log;
+import com.ruoyi.common.enums.BusinessType;
 import io.swagger.annotations.Api;
 import io.swagger.annotations.ApiOperation;
 import io.swagger.annotations.ApiParam;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -23,8 +28,10 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/minio1")
 @Api(tags = "MinIO文件上传接口")
-// Swagger文档标签，便于接口管理
-public class MinioController {
+// 1. 继承 BaseController
+// 2. 模块访问权限控制：用户需要 'module:minio:list' 权限才能访问此模块的接口
+@PreAuthorize("@ss.hasPermi('module:minio:list')")
+public class MinioController extends BaseController {
 
     @Autowired
     private MinioTemplate minioTemplate;
@@ -42,6 +49,10 @@ public class MinioController {
      * MinIO文件上传接口
      * 支持类型：图片、文档等常见文件，限制单个文件大小10MB（与RuoYi全局文件配置一致）
      */
+    // 3. 接口操作权限控制：upload 权限
+    @PreAuthorize("@ss.hasPermi('module:minio:upload')")
+    // 4. 操作日志记录：上传操作记录为 INSERT 类型
+    @Log(title = "文件上传", businessType = BusinessType.INSERT)
     @PostMapping("/upload")
     @ApiOperation(value = "文件上传", notes = "上传文件到MinIO，返回可直接访问的文件URL") // 接口描述
     public AjaxResult minioUploadFile(
@@ -103,6 +114,10 @@ public class MinioController {
         }
     }
 
+    // 5. 接口操作权限控制：download 权限
+    @PreAuthorize("@ss.hasPermi('module:minio:download')")
+    // 6. 操作日志记录：下载操作记录为 OTHER 类型
+    @Log(title = "文件下载", businessType = BusinessType.OTHER)
     @GetMapping("/download")
     @ApiOperation(value = "下载文件内容", notes = "根据MinIO路径(objectName)下载文件内容")
     public void minioDownloadFile(
@@ -132,6 +147,8 @@ public class MinioController {
      * 获取MinIO存储桶中的文件列表
      * 返回的文件列表中的 "objectName" 可用于下载接口
      */
+    // 7. 接口操作权限控制：list 权限 (与类级别一致)
+    @PreAuthorize("@ss.hasPermi('module:minio:list')")
     @GetMapping("/list")
     @ApiOperation(value = "获取文件列表", notes = "获取MinIO存储桶中所有文件的列表，返回MinIO路径(objectName)作为下载标识符")
     public AjaxResult minioListObjects() {
@@ -156,9 +173,12 @@ public class MinioController {
      * 还需要在 Service 层同步删除数据库记录以保持数据一致性。
      * * @param objectName 文件的MinIO路径
      */
+    // 8. 接口操作权限控制：remove 权限
+    @PreAuthorize("@ss.hasPermi('module:minio:remove')")
+    // 9. 操作日志记录：删除操作记录为 DELETE 类型
+    @Log(title = "文件删除", businessType = BusinessType.DELETE)
     @DeleteMapping("/remove")
     @ApiOperation(value = "删除文件", notes = "根据MinIO路径(objectName)删除文件")
-//    @PreAuthorize("@ss.hasPermi('minio:file:remove')") // 假设的权限标识
     public AjaxResult minioRemoveFile(
             @ApiParam(name = "objectName", value = "文件在MinIO中的路径", required = true)
             @RequestParam("objectName") String objectName) {
@@ -189,9 +209,12 @@ public class MinioController {
      * * @param objectName 待替换的文件路径（旧文件）
      * @param newFile 新上传的文件对象
      */
+    // 10. 接口操作权限控制：edit 权限
+    @PreAuthorize("@ss.hasPermi('module:minio:edit')")
+    // 11. 操作日志记录：替换操作记录为 UPDATE 类型
+    @Log(title = "文件替换", businessType = BusinessType.UPDATE)
     @PutMapping("/replace")
     @ApiOperation(value = "替换文件", notes = "使用新文件替换指定MinIO路径下的旧文件")
-//    @PreAuthorize("@ss.hasPermi('minio:file:edit')") // 假设的权限标识
     public AjaxResult minioReplaceFile(
             @ApiParam(name = "objectName", value = "待替换文件的MinIO路径", required = true)
             @RequestParam("objectName") String objectName,
@@ -203,14 +226,10 @@ public class MinioController {
         }
 
         try {
-            // ⚠️ 数据库权限校验：在实际项目中，这里需要先校验用户是否有权修改/覆盖此文件。
 
-            // 1. 调用 MinioTemplate 替换文件（本质是覆盖上传）
             boolean success = minioTemplate.replaceObject(objectName, newFile);
 
             if (success) {
-                // 2. 数据库同步修改（如果需要更新 size 或 contentType，请在 Service 层实现此逻辑）
-                // fileInfoService.updateFileInfoOnReplace(objectName, newFile);
                 return AjaxResult.success("文件替换成功！MinIO路径：" + objectName);
             } else {
                 return AjaxResult.error("文件替换失败，请检查MinIO连接。");
