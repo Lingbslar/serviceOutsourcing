@@ -18,8 +18,15 @@
 
       <el-row :gutter="10" class="mb8">
         <el-col :span="1.5">
-          <el-button type="info" plain icon="el-icon-back" size="mini" @click="handleGoBack">
-            返回上级
+          <el-button
+            type="success"
+            plain
+            icon="el-icon-magic-stick"
+            size="mini"
+            @click="handleRandomPredict"
+            :disabled="questionList.length === 0"
+          >
+            随机抽取问题
           </el-button>
         </el-col>
         <right-toolbar :showSearch.sync="showSearch" @queryTable="getList"></right-toolbar>
@@ -28,7 +35,7 @@
       <el-table v-loading="loading" :data="questionList">
         <el-table-column label="问题ID" align="center" prop="questionId" width="80" />
         <el-table-column label="问题主题" align="center" prop="questionTopic" :show-overflow-tooltip="true" />
-        <el-table-column label="问题内容" align="center" prop="questionContent" :show-overflow-tooltip="true" />
+        <el-table-column label="核心问题" align="center" prop="questionContent" :show-overflow-tooltip="true" />
         <el-table-column label="参考答案" align="center" prop="referenceAnswer" :show-overflow-tooltip="true" />
         <el-table-column label="创建人" align="center" prop="createBy" width="100" />
         <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="160">
@@ -67,7 +74,7 @@
         <el-row :gutter="20">
           <el-col :span="12">
             <h4 class="card-title">问题详情 (用户提问)</h4>
-            <el-tag type="info">核心问题: {{ currentQuestion.coreQuestion || currentQuestion.questionContent }}</el-tag>
+            <el-tag type="info">核心问题: {{ currentQuestion.questionContent }}</el-tag>
             <el-tag type="info" style="margin-left: 10px;">问题主题: {{ currentQuestion.questionTopic }}</el-tag>
 
             <h4 class="card-title">短回答 Prompt (AI 输入)</h4>
@@ -85,22 +92,24 @@
               :value="removeDocumentContent(evaluationResult.longPrompt)"
               readonly
             ></el-input>
-          </el-col>
 
-          <el-col :span="12">
             <h4 class="card-title">AI 生成短回答</h4>
             <el-input type="textarea" :rows="3" :value="evaluationResult.shortAnswer" readonly></el-input>
 
             <h4 class="card-title">AI 生成长回答</h4>
             <el-input type="textarea" :rows="8" :value="evaluationResult.longAnswer" readonly></el-input>
+          </el-col>
 
+          <el-col :span="12">
             <h4 class="card-title">💡 评测指标结果</h4>
             <div class="metrics-bubbles-container">
               <div v-for="(result, key) in evaluationResult.evaluationResults" :key="key" class="metric-bubble">
                 <el-card :header="getMetricName(key)" shadow="hover" :body-style="{ padding: '10px' }">
-                  <p class="score-display">得分: <strong>{{ result.得分 || result.finalAverageScore || 'N/A' }}</strong></p>
-                  <p v-if="result.计算过程">计算过程:</p>
-                  <pre class="calculation-pre">{{ formatCalculation(result.计算过程) }}</pre>
+                  <p class="score-display">得分: <strong>{{ parseJsonString(result).得分 || 'N/A' }}</strong></p>
+
+                  <p v-if="parseJsonString(result).计算过程 || parseJsonString(result).评测维度说明">计算过程/说明:</p>
+
+                  <pre class="calculation-pre">{{ formatCalculation(result) }}</pre>
                 </el-card>
               </div>
 
@@ -184,8 +193,8 @@ export default {
       // 评测详情数据
       currentQuestion: {}, // 当前被选中的问题数据
       evaluationResult: {
-        shortAnswer: '',
-        longAnswer: '',
+        llmShortAnswer: '', // 注意：这里根据您的JSON结构更正为 llmShortAnswer
+        llmLongAnswer: '',  // 注意：这里根据您的JSON结构更正为 llmLongAnswer
         shortPrompt: '',
         longPrompt: '',
         evaluationResults: {},
@@ -205,13 +214,31 @@ export default {
     /** 查询问题列表 */
     getList() {
       this.loading = true
+      // 重要的优化：如果总数大于 pageSize，应该重新加载所有数据，以确保随机抽取是从所有数据中进行的。
+      // 但在实际生产环境中，为避免性能问题，我们只在当前页进行随机抽取，或者增加一个获取所有ID的API。
+      // 为了简单，这里我们只加载当前页。
       listQuestionForEvaluation(this.queryParams).then(response => {
         this.questionList = response.rows
         this.total = response.total
         this.loading = false
       }).catch(() => {
+        this.$modal.msgError("问题列表加载失败，请检查 API");
         this.loading = false
       })
+    },
+
+    /** 随机抽取按钮操作 ⭐️ 新增逻辑 */
+    handleRandomPredict() {
+      if (this.questionList.length === 0) {
+        this.$modal.msgWarning("当前列表无数据，无法抽取！");
+        return;
+      }
+      // 随机生成一个索引
+      const randomIndex = Math.floor(Math.random() * this.questionList.length);
+      const randomQuestion = this.questionList[randomIndex];
+
+      this.$modal.msgSuccess(`已随机抽取问题ID: ${randomQuestion.questionId}`);
+      this.handlePredict(randomQuestion); // 调用预测处理逻辑
     },
 
     /** 搜索按钮操作 */
@@ -259,7 +286,7 @@ export default {
       })
     },
 
-    /** 多轮对话发送 */
+    /** 多轮对话发送 (已修复结果解析) */
     handleChatSend() {
       if (!this.userMessage.trim() || this.chatLoading) {
         return;
@@ -273,17 +300,21 @@ export default {
       const history = this.chatHistory.map(msg => ({
         role: msg.role === 'user' ? 'user' : 'assistant',
         content: msg.content
-      })).slice(0, -1); // 排除当前用户消息，因为后端可能会自动添加
+      })).slice(0, -1);
 
       const data = {
-        questionId: this.currentQuestion.questionId,
         message: userMsg,
         history: history,
       }
 
-      // 假设 multiTurnChat API 返回 { content: "AI的回复" }
       multiTurnChat(data).then(response => {
-        this.chatHistory.push({ role: 'ai', content: response.data.content || response.data.modelResponse || 'AI返回空消息' });
+        let aiResponse = '';
+        if (typeof response.data === 'string') {
+          aiResponse = response.data; // 直接使用 data 字段作为回复（符合日志示例）
+        } else {
+          aiResponse = response.data.content || response.data.modelResponse || 'AI返回空消息';
+        }
+        this.chatHistory.push({ role: 'ai', content: aiResponse });
       }).catch(error => {
         this.chatHistory.push({ role: 'ai', content: `[错误]: 对话请求失败。${error.msg || ''}` });
       }).finally(() => {
@@ -298,11 +329,6 @@ export default {
       });
     },
 
-    /** 返回列表 */
-    handleGoBack() {
-      this.$router.back()
-    },
-
     /** 格式化指标名称 */
     getMetricName(key) {
       const names = {
@@ -314,23 +340,36 @@ export default {
       return names[key] || key;
     },
 
-    /** 格式化计算过程 JSON */
-    formatCalculation(jsonStringOrObject) {
-      let content = '';
+    /** ⭐️ 新增方法：解析 JSON 字符串，防止模板访问属性失败 */
+    parseJsonString(jsonStringOrObject) {
       if (typeof jsonStringOrObject === 'string') {
         try {
-          // 尝试解析内嵌的 JSON 字符串
-          const parsed = JSON.parse(jsonStringOrObject);
-          content = JSON.stringify(parsed, null, 2);
+          return JSON.parse(jsonStringOrObject);
         } catch (e) {
-          // 如果解析失败，直接显示原始字符串
-          content = jsonStringOrObject;
+          return {};
         }
-      } else if (typeof jsonStringOrObject === 'object') {
-        content = JSON.stringify(jsonStringOrObject, null, 2);
       }
-      // 移除 "计算过程": {} 这一层，只显示其内容
-      return content.replace(/"计算过程":\s*\{\s*|\s*\}\s*,?/g, '').trim();
+      return jsonStringOrObject || {};
+    },
+
+    /** 格式化计算过程 JSON (已修复，依赖 parseJsonString) */
+    formatCalculation(jsonStringOrObject) {
+      let parsedObject = this.parseJsonString(jsonStringOrObject);
+      if (!Object.keys(parsedObject).length) {
+        return '无详细计算过程';
+      }
+
+      // 1. 提取我们需要的“计算过程”或“评测维度说明”
+      let displayObject = parsedObject.计算过程 || parsedObject.评测维度说明 || parsedObject;
+
+      // 2. 格式化并返回
+      return JSON.stringify(displayObject, (key, value) => {
+        // 过滤掉长答案/短答案的完整文本，只保留计算相关字段
+        if (typeof value === 'string' && value.length > 200 && (key.includes('答案') || key.includes('llm回答'))) {
+          return value.substring(0, 200) + '... (已截断)';
+        }
+        return value;
+      }, 2);
     },
 
     /** 清理 Prompt 文本，移除参考文档部分 */
@@ -347,6 +386,7 @@ export default {
 </script>
 
 <style scoped>
+/* 样式部分保持不变 */
 .evaluation-chat-container {
   padding: 20px;
 }
@@ -360,8 +400,6 @@ export default {
   font-weight: bold;
   color: #303133;
 }
-
-/* 评测指标气泡样式 */
 .metrics-bubbles-container {
   display: flex;
   flex-wrap: wrap;
@@ -369,7 +407,7 @@ export default {
   margin-top: 15px;
 }
 .metric-bubble {
-  flex: 1 1 calc(50% - 10px); /* 两列布局 */
+  flex: 1 1 calc(50% - 10px);
   min-width: 350px;
 }
 .score-display {
@@ -386,21 +424,17 @@ export default {
   max-height: 150px;
   overflow-y: auto;
 }
-
-/* 最终分数气泡 */
 .final-score-bubble {
-  flex: 1 1 100%; /* 独占一行 */
+  flex: 1 1 100%;
   text-align: center;
 }
 .final-score-text {
   font-size: 30px;
   font-weight: bold;
-  color: #409eff; /* RuoYi 主题蓝 */
+  color: #409eff;
   margin: 0;
   padding: 10px 0;
 }
-
-/* 对话区域样式 */
 .chat-area {
   margin-top: 20px;
 }
@@ -435,7 +469,7 @@ export default {
 }
 .message.user .role-tag {
   background-color: #409eff;
-  order: 2; /* 靠右显示 */
+  order: 2;
   margin-left: 8px;
   margin-right: 0;
 }
