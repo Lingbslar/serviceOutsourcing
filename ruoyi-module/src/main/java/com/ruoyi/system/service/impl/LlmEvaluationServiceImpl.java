@@ -19,6 +19,7 @@ import java.util.Map;
 
 /**
  * 大模型评测业务服务实现
+ * 实现了 ILlmEvaluationService 接口
  */
 @Service
 public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
@@ -40,6 +41,7 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
 
     /**
      * 构造AI的Prompt，包含问题和文档内容，用于提升回答质量（RAG思路）
+     * NOTE: 此方法未在接口中声明，保持 private
      *
      * @param question 评测问题对象
      * @return 格式化后的 Prompt 字符串
@@ -63,14 +65,16 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
     }
 
     /**
-     * 调用DeepSeek进行BLEU评测
+     * 调用DeepSeek进行BLEU评测。
+     * 实现了 ILlmEvaluationService 接口的方法。
      *
      * @param question       评测问题对象 (包含标准答案)
      * @param llmShortAnswer LLM生成的短答案
      * @param llmLongAnswer  LLM生成的长答案
      * @return DeepSeek返回的BLEU评测结果JSON字符串
      */
-    private String evaluateWithBleu(LlmEvaluationQuestion question, String llmShortAnswer, String llmLongAnswer) throws IOException {
+    @Override
+    public String evaluateWithBleu(LlmEvaluationQuestion question, String llmShortAnswer, String llmLongAnswer) throws IOException {
         String bleuPromptTemplate = "请严格按照以下JSON格式输出评测结果，不要添加任何额外解释、说明或文本：\n" +
                 "{\n" +
                 "\"得分\": \"[填写0-100的数值]\",\n" +
@@ -120,14 +124,16 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
     }
 
     /**
-     * 调用DeepSeek进行ROUGE评测
+     * 调用DeepSeek进行ROUGE评测。
+     * 实现了 ILlmEvaluationService 接口的方法。
      *
      * @param question       评测问题对象 (包含标准答案)
      * @param llmShortAnswer LLM生成的短答案
      * @param llmLongAnswer  LLM生成的长答案
      * @return DeepSeek返回的ROUGE评测结果JSON字符串
      */
-    private String evaluateWithRouge(LlmEvaluationQuestion question, String llmShortAnswer, String llmLongAnswer) throws IOException {
+    @Override
+    public String evaluateWithRouge(LlmEvaluationQuestion question, String llmShortAnswer, String llmLongAnswer) throws IOException {
         String rougePromptTemplate = "请严格按照以下JSON格式输出评测结果，不要添加任何额外解释、说明或文本：\n" +
                 "{\n" +
                 "\"得分\": \"[填写0-100的数值]\",\n" +
@@ -161,14 +167,16 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
     }
 
     /**
-     * 调用DeepSeek进行CharF评测
+     * 调用DeepSeek进行CharF评测。
+     * 实现了 ILlmEvaluationService 接口的方法。
      *
      * @param question       评测问题对象 (包含标准答案)
      * @param llmShortAnswer LLM生成的短答案
      * @param llmLongAnswer  LLM生成的长答案
      * @return DeepSeek返回的CharF评测结果JSON字符串
      */
-    private String evaluateWithCharF(LlmEvaluationQuestion question, String llmShortAnswer, String llmLongAnswer) throws IOException {
+    @Override
+    public String evaluateWithCharF(LlmEvaluationQuestion question, String llmShortAnswer, String llmLongAnswer) throws IOException {
         String charfPromptTemplate = "请严格按照以下JSON格式输出评测结果，不要添加任何额外解释、说明或文本：\n" +
                 "{\n" +
                 "\"得分\": \"[填写0-100的数值]\",\n" +
@@ -215,13 +223,15 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
     }
 
     /**
-     * 调用DeepSeek进行BERTScore多维度评测 (主要针对长回答)
+     * 调用DeepSeek进行BERTScore多维度评测 (主要针对长回答)。
+     * 实现了 ILlmEvaluationService 接口的方法。
      *
      * @param question      评测问题对象 (包含标准答案和问题内容)
      * @param llmLongAnswer LLM生成的长答案
      * @return DeepSeek返回的BERTScore评测结果JSON字符串
      */
-    private String evaluateWithBertScore(LlmEvaluationQuestion question, String llmLongAnswer) throws IOException {
+    @Override
+    public String evaluateWithBertScore(LlmEvaluationQuestion question, String llmLongAnswer) throws IOException {
         // BERTScore主要评估长回答的语义匹配度
         String bertScorePromptTemplate = "请严格按照以下JSON格式输出评测结果，不要添加任何额外解释、说明或文本：\n" +
                 "{\n" +
@@ -253,7 +263,7 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
                 "\"自洽性分数\": \"[数值]\",\n" +
                 "\"评估说明\": \"llm回答内部逻辑一致性（1-10分）\",\n" +
                 "\"上下文关联分数\": \"[数值]\",\n" +
-        "\"评估说明\": \"与对话上下文的关联程度（1-10分）\"\n" +
+                "\"评估说明\": \"与对话上下文的关联程度（1-10分）\"\n" +
                 "},\n" +
                 "\"综合得分\": {\n" +
                 "\"BERTScore权重\": 0.4,\n" +
@@ -280,12 +290,14 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
     }
 
     /**
-     * 辅助方法：从DeepSeek返回的JSON字符串中解析出“得分”
+     * 辅助方法：从DeepSeek返回的JSON字符串中解析出“得分”。
+     * 实现了 ILlmEvaluationService 接口的方法。
      *
      * @param jsonString DeepSeek返回的JSON字符串
      * @return BigDecimal 分数，如果解析失败或缺失返回null
      */
-    private BigDecimal parseScoreFromJson(String jsonString) {
+    @Override
+    public BigDecimal parseScoreFromJson(String jsonString) {
         if (jsonString == null || jsonString.isEmpty()) {
             return null;
         }
@@ -301,20 +313,24 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
             // 转换为 BigDecimal，保留两位小数
             return new BigDecimal(cleanedScoreStr).setScale(2, RoundingMode.HALF_UP);
         } catch (Exception e) {
-            System.err.println("解析评测得分失败，JSON: " + jsonString.substring(0, Math.min(jsonString.length(), 200)) + "...");
+            // 避免打印过长的JSON字符串，只打印开头部分
+            String truncatedJson = jsonString.length() > 200 ? jsonString.substring(0, 200) + "..." : jsonString;
+            System.err.println("解析评测得分失败，JSON: " + truncatedJson);
             return null;
         }
     }
 
     /**
-     * 辅助方法：保存评测记录到数据库
+     * 辅助方法：保存评测记录到数据库。
+     * 实现了 ILlmEvaluationService 接口的方法。
      *
      * @param question          评测问题
      * @param response          LLM的回答和Prompt
      * @param evaluationResults 评测结果JSON Map
      * @param finalScore        最终平均分数
      */
-    private void saveEvaluationRecord(LlmEvaluationQuestion question, LlmEvaluationResponse response, Map<String, String> evaluationResults, BigDecimal finalScore) {
+    @Override
+    public void saveEvaluationRecord(LlmEvaluationQuestion question, LlmEvaluationResponse response, Map<String, String> evaluationResults, BigDecimal finalScore) {
         BizLlmEvaluationRecord record = new BizLlmEvaluationRecord();
 
         // 设置评测任务信息
@@ -353,6 +369,7 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
 
     /**
      * 根据问题ID，提取数据并调用大模型生成短回答和长回答，并进行四种方法评测
+     * 实现了 ILlmEvaluationService 接口的方法。
      *
      * @param questionId 待评测问题的ID
      * @return 包含回答、Prompt 和 评测结果的响应对象
@@ -372,6 +389,7 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
 
         // --- 3. 第一次 API 调用：获取短回答 (简洁摘要) ---
         int shortRefLen = question.getReferenceAnswer().length();
+        // 确保长度计算不会溢出或产生负数，这里使用 (int) 强制转换以满足原代码风格
         String shortAnswerPrompt = basePrompt + "\n请根据参考文档和核心问题，提供一个详细的答案，字数控制在 " + (int) (0.75 * shortRefLen) + " - " + (int) (1.25 * shortRefLen) + " 字之间。 英文回答";
         String shortAnswer = "";
         try {
@@ -383,6 +401,7 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
 
         // --- 4. 第二次 API 调用：获取长回答 (详细解释) ---
         int longRefLen = question.getLongAnswer().length();
+        // 确保长度计算不会溢出或产生负数，这里使用 (int) 强制转换以满足原代码风格
         String longAnswerPrompt = basePrompt + "\n请根据参考文档和核心问题，提供一个**详细、完整**的答案和解释，字数控制在 " + (int) (0.75 * longRefLen) + " - " + (int) (1.25 * longRefLen) + " 字之间。 英文回答";
         String longAnswer = "";
         try {

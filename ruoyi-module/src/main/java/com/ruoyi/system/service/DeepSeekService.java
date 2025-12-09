@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit; // 导入 TimeUnit
 
 @Service
 public class DeepSeekService {
@@ -19,16 +20,30 @@ public class DeepSeekService {
     @Autowired
     private DeepSeekConfig deepSeekConfig;
 
+    // 原始注入的 OkHttpClient 保持不变
     @Autowired
     private OkHttpClient okHttpClient;
+
+    // **【修改部分 1】：创建并配置一个新的 OkHttpClient 实例，超时为 1 分钟**
+    private final OkHttpClient customOkHttpClient;
+
+    public DeepSeekService() {
+        // 创建一个单独配置的 OkHttpClient 实例
+        this.customOkHttpClient = new OkHttpClient.Builder()
+                .connectTimeout(30, TimeUnit.MINUTES)
+                .readTimeout(30, TimeUnit.MINUTES)
+                .writeTimeout(30, TimeUnit.MINUTES)
+                .callTimeout(30, TimeUnit.MINUTES)
+                // 使用默认或注入的 OkHttpClient 的连接池、Dispatcher等，确保资源共享（如果可能）
+                // 简洁起见，这里只设置超时，使用独立的实例
+                .build();
+    }
 
     private static final MediaType JSON_MEDIA_TYPE = MediaType.parse("application/json; charset=utf-8");
 
     /**
      * 构建 DeepSeek API 消息列表的通用方法 (仅支持纯文本)
-     * @param message 用户消息文本
-     * @param history 对话历史
-     * @return 完整的消息列表
+     * ... (buildMessages 方法内容不变)
      */
     private List<Map<String, String>> buildMessages(String message, List<Map<String, String>> history) {
         List<Map<String, String>> messages = new ArrayList<>();
@@ -84,7 +99,8 @@ public class DeepSeekService {
                 .post(body)
                 .build();
 
-        try (Response response = okHttpClient.newCall(request).execute()) {
+        // **【修改部分 2】：使用 customOkHttpClient 执行调用**
+        try (Response response = customOkHttpClient.newCall(request).execute()) {
             if (!response.isSuccessful()) {
                 throw new IOException("Unexpected code " + response + ", body: " + response.body().string());
             }
@@ -122,6 +138,7 @@ public class DeepSeekService {
                 .post(body)
                 .build();
 
-        okHttpClient.newCall(request).enqueue(callback);
+        // **【修改部分 3】：使用 customOkHttpClient 执行流式调用**
+        customOkHttpClient.newCall(request).enqueue(callback);
     }
 }

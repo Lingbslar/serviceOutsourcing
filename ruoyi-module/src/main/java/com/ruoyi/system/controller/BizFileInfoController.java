@@ -143,7 +143,7 @@ public class BizFileInfoController extends BaseController
             String fileExt = originalFileName.substring(dotIndex).toLowerCase();
 
             // 2. 【MinIO存储】构建按天划分的路径
-            String minioSavePath = minioTemplate.generateObjectName(fileExt); // 调用新方法
+            String minioSavePath = minioTemplate.generateObjectName(fileExt);
 
             // 3. 【MinIO存储】执行上传
             minioTemplate.putObject(minioSavePath, file);
@@ -181,7 +181,7 @@ public class BizFileInfoController extends BaseController
             return AjaxResult.success("文件上传成功，元数据已记录")
                     .put("originalFileName", originalFileName)
                     .put("minioSavePath", minioSavePath)
-                    .put("fileId", fileInfo.getFileId()) // 返回数据库ID
+                    .put("fileId", fileInfo.getFileId())
                     .put("accessUrl", fileAccessUrl);
 
         } catch (Exception e) {
