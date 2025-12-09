@@ -1,6 +1,14 @@
 <template>
   <div class="app-container">
     <el-form :model="queryParams" ref="queryForm" size="small" :inline="true" v-show="showSearch" label-width="68px">
+      <el-form-item label="问题ID" prop="questionId">
+        <el-input
+          v-model="queryParams.questionId"
+          placeholder="请输入问题ID"
+          clearable
+          @keyup.enter.native="handleQuery"
+        />
+      </el-form-item>
       <el-form-item label="问题主题" prop="questionTopic">
         <el-input
           v-model="queryParams.questionTopic"
@@ -66,9 +74,7 @@
       <el-table-column label="问题ID" align="center" prop="questionId" />
       <el-table-column label="问题主题" align="center" prop="questionTopic" />
       <el-table-column label="问题内容" align="center" prop="questionContent" />
-      <el-table-column label="参考答案" align="center" prop="referenceAnswer" />
-      <el-table-column label="详细答案" align="center" prop="longAnswer" />
-      <el-table-column label="提取的文档内容" align="center" prop="documentExtracted" />
+      <el-table-column label="创建人" align="center" prop="createBy" />
       <el-table-column label="备注" align="center" prop="remark" />
       <el-table-column label="操作" align="center" class-name="small-padding fixed-width">
         <template slot-scope="scope">
@@ -89,7 +95,7 @@
         </template>
       </el-table-column>
     </el-table>
-    
+
     <pagination
       v-show="total>0"
       :total="total"
@@ -157,6 +163,7 @@ export default {
       queryParams: {
         pageNum: 1,
         pageSize: 10,
+        questionId: null,
         questionTopic: null,
         questionContent: null,
         referenceAnswer: null,
@@ -167,8 +174,20 @@ export default {
       form: {},
       // 表单校验
       rules: {
+        questionTopic: [
+          { required: true, message: "问题主题不能为空", trigger: "blur" }
+        ],
         questionContent: [
           { required: true, message: "问题内容不能为空", trigger: "blur" }
+        ],
+        referenceAnswer: [
+          { required: true, message: "参考答案不能为空", trigger: "blur" }
+        ],
+        longAnswer: [
+          { required: true, message: "详细答案不能为空", trigger: "blur" }
+        ],
+        documentExtracted: [
+          { required: true, message: "提取的文档内容不能为空", trigger: "blur" }
         ],
       }
     }
