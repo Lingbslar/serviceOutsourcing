@@ -70,7 +70,7 @@ public class DeepSeekService {
         requestBody.put("model", deepSeekConfig.getModel());
         requestBody.put("messages", messages);
         requestBody.put("stream", false);
-        requestBody.put("max_tokens", 2000);
+        requestBody.put("max_tokens", 5000);
         requestBody.put("temperature", 0.7);
 
         String jsonBody = JSON.toJSONString(requestBody);

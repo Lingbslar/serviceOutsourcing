@@ -67,7 +67,7 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
         prompt.append("核心问题: ").append(question.getQuestionContent()).append("\n\n");
 
         prompt.append("--- LLM指令 (优化后Prompt) ---\n");
-        prompt.append(corePrompt); // 注入每次迭代或最终使用的Prompt
+        prompt.append(corePrompt);
 
         return prompt.toString();
     }

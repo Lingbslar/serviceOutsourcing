@@ -95,7 +95,7 @@ token:
   # 令牌密钥
   secret: abcdefghijklmnopqrstuvwxyz
   # 令牌有效期（默认30分钟）
-  expireTime: 30
+  expireTime: 10000
 
 # MyBatis配置
 mybatis:
@@ -142,24 +142,10 @@ minio:
   secretKey: 12345678
   bucketName: corpus
 
-#  sk-76a0b21f4db24bfaaeae6db609941789
-#llm:
-#  deepseek:
-#    api-key: sk-76a0b21f4db24bfaaeae6db609941789 # 【重要】替换为你的 DeepSeek API Key
-#    base-url: https://api.deepseek.com/v1 # DeepSeek API 基础地址
-#    model: deepseek-chat # 使用的模型名称，如 deepseek-chat
-#    context-timeout: 30m
-
-#    deepseek:
-#      api:
-#        base-url: https://api.deepseek.com/v1
-#        key: sk-76a0b21f4db24bfaaeae6db609941789
-#        model: deepseek-chat
-#        timeout: 30000
-
+#deepseek
 deepseek:
   api:
     base-url: https://api.deepseek.com/v1
-    key: sk-76a0b21f4db24bfaaeae6db609941789
+    key: sk-9d8f11fdacb842948243acbab2b74f31
     model: deepseek-chat
-    timeout: 30000
+    timeout: 100000
