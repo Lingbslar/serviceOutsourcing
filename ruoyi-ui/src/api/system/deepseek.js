@@ -24,6 +24,9 @@ export function multiChat(data) {
 // 3. 流式对话接口 (保持不变)
 // 实际调用在 Vue 组件中用 EventSource
 export function streamChat(query) {
-  console.warn("注意：流式接口不应使用封装的 request，请在组件内使用 EventSource 或 Fetch API 实现流处理。")
-  // 仅作占位，实际无需调用
+  return request({
+    url: '/system/deepseek/multiChat',
+    method: 'post',
+    data: data
+  })
 }
