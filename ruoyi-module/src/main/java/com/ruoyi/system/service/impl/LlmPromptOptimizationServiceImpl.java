@@ -238,7 +238,6 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
             }
         } catch (JsonProcessingException e) {
             System.err.println("解析候选Prompt列表失败，返回默认Prompt集: " + e.getMessage());
-            // 如果解析失败，返回包含初始Prompt和两个简单变体的列表作为备选
             candidatePrompts.add(initialPrompt);
             candidatePrompts.add("请以更加结构化的方式回答核心问题，并参考文档内容。");
             candidatePrompts.add("请提供一个精简且准确的回答。");
