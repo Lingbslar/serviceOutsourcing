@@ -277,9 +277,19 @@ public class SysUserServiceImpl implements ISysUserService
      * @return 结果
      */
     @Override
+    @Transactional
     public boolean registerUser(SysUser user)
     {
-        return userMapper.insertUser(user) > 0;
+        boolean regFlag = userMapper.insertUser(user) > 0;
+        if (regFlag)
+        {
+            // 注册用户默认分配普通角色 (ID 为 2)
+            SysUserRole ur = new SysUserRole();
+            ur.setUserId(user.getUserId());
+            ur.setRoleId(2L); // 2L 通常是普通用户角色 ID
+            userRoleMapper.batchUserRole(java.util.Collections.singletonList(ur));
+        }
+        return regFlag;
     }
 
     /**

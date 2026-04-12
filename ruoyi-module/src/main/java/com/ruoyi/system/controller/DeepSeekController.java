@@ -12,7 +12,6 @@ import com.ruoyi.common.annotation.Log; // 导入日志注解
 import com.ruoyi.common.enums.BusinessType; // 导入业务类型枚举
 
 import javax.servlet.http.HttpServletResponse;
-import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.PrintWriter;
@@ -21,6 +20,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @RequestMapping("/system/deepseek")
@@ -37,9 +37,9 @@ public class DeepSeekController extends BaseController {
     @PreAuthorize("@ss.hasPermi('system:deepseek:chat')") // 授予单次聊天的权限
     @Log(title = "DeepSeek AI对话", businessType = BusinessType.OTHER) // 记录非CRUD操作日志
     @PostMapping("/chat")
-    public AjaxResult chat(@RequestParam String message) {
+    public AjaxResult chat(@RequestParam String message, @RequestParam(required = false) String model) {
         try {
-            String response = deepSeekService.chatCompletion(message);
+            String response = deepSeekService.chatCompletion(message, model);
             return AjaxResult.success("操作成功", response);
         } catch (IOException e) {
             logger.error("DeepSeek API调用失败", e);
@@ -55,7 +55,7 @@ public class DeepSeekController extends BaseController {
     @PostMapping("/multiChat")
     public AjaxResult multiChat(@RequestBody MultiChatRequest request) {
         try {
-            String response = deepSeekService.chatCompletion(request.getMessage(), request.getHistory());
+            String response = deepSeekService.chatCompletion(request.getMessage(), request.getHistory(), request.getModel());
             return AjaxResult.success("操作成功", response);
         } catch (IOException e) {
             logger.error("DeepSeek API调用失败", e);
@@ -69,50 +69,62 @@ public class DeepSeekController extends BaseController {
      */
     @PreAuthorize("@ss.hasPermi('system:deepseek:stream')") // 授予流式聊天的权限
     @GetMapping(value = "/streamChat", produces = "text/event-stream;charset=UTF-8")
-    public void streamChat(@RequestParam String message,
-                           HttpServletResponse response) throws IOException {
+    public SseEmitter streamChat(@RequestParam String message, @RequestParam(required = false) String model) {
+        
+        // 设置较长的超时时间，比如 60 秒
+        SseEmitter emitter = new SseEmitter(60000L);
 
-        response.setContentType("text/event-stream");
-        response.setCharacterEncoding("UTF-8");
-
-        PrintWriter writer = response.getWriter();
-
-        deepSeekService.streamChatCompletion(message, null, new okhttp3.Callback() {
+        deepSeekService.streamChatCompletion(message, null, model, new okhttp3.Callback() {
             @Override
             public void onResponse(Call call, Response okhttpResponse) throws IOException {
                 if (okhttpResponse.isSuccessful()) {
-                    BufferedReader reader = new BufferedReader(
-                            new InputStreamReader(okhttpResponse.body().byteStream()));
+                    java.io.BufferedReader reader = new java.io.BufferedReader(
+                            new java.io.InputStreamReader(okhttpResponse.body().byteStream()));
                     String line;
                     while ((line = reader.readLine()) != null) {
                         if (line.startsWith("data: ")) {
                             String data = line.substring(6);
                             if (!"[DONE]".equals(data)) {
-                                writer.write("data: " + data + "\n\n");
-                                writer.flush();
+                                try {
+                                    emitter.send(data);
+                                } catch (IOException e) {
+                                    emitter.completeWithError(e);
+                                    return;
+                                }
                             }
                         }
                     }
-                    writer.write("data: [DONE]\n\n");
-                    writer.flush();
+                    try {
+                        emitter.send("[DONE]");
+                    } catch (IOException e) {
+                        // ignore
+                    }
+                    emitter.complete();
+                } else {
+                    emitter.completeWithError(new RuntimeException("API Response not successful: " + okhttpResponse.code()));
                 }
-                writer.close();
             }
 
             @Override
             public void onFailure(Call call, IOException e) {
                 logger.error("流式请求失败", e);
-                writer.write("data: {\"error\": \"" + e.getMessage() + "\"}\n\n");
-                writer.flush();
-                writer.close();
+                try {
+                    emitter.send(SseEmitter.event().data("{\"error\": \"" + e.getMessage() + "\"}"));
+                } catch (IOException ioException) {
+                    // ignore
+                }
+                emitter.completeWithError(e);
             }
         });
+
+        return emitter;
     }
 
     // 请求参数类
     public static class MultiChatRequest implements Serializable { // 建议实现 Serializable
         private String message;
         private List<Map<String, String>> history;
+        private String model;
 
         // getter and setter
         public String getMessage() { return message; }
@@ -120,5 +132,8 @@ public class DeepSeekController extends BaseController {
 
         public List<Map<String, String>> getHistory() { return history; }
         public void setHistory(List<Map<String, String>> history) { this.history = history; }
+
+        public String getModel() { return model; }
+        public void setModel(String model) { this.model = model; }
     }
 }

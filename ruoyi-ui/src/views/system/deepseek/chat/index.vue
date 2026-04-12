@@ -42,6 +42,14 @@
           </el-radio-group>
         </div>
 
+        <div class="chat-model-select">
+          <label>模型选择:</label>
+          <el-select v-model="selectedModel" size="mini" placeholder="请选择模型" style="width: 150px">
+            <el-option label="DeepSeek Chat" value="deepseek-chat"></el-option>
+            <el-option label="DeepSeek Reasoner" value="deepseek-reasoner"></el-option>
+          </el-select>
+        </div>
+
         <el-button
           type="primary"
           :loading="isSending"
@@ -60,6 +68,7 @@
 <script>
 // 引入 API 文件
 import { singleChat, multiChat } from "@/api/system/deepseek";
+import { getToken } from "@/utils/auth";
 
 export default {
   name: "DeepSeekChat",
@@ -73,6 +82,8 @@ export default {
       ],
       // 当前选中的对话模式：'single', 'multi', 'stream'
       chatMode: 'multi',
+      // 当前选中的模型
+      selectedModel: 'deepseek-chat',
       // 是否正在发送请求/等待响应
       isSending: false,
     };
@@ -117,7 +128,7 @@ export default {
       this.chatHistory.push({ role: 'assistant', content: '...' });
       this.scrollToEnd();
 
-      const response = await singleChat(message);
+      const response = await singleChat(message, this.selectedModel);
 
       // 替换占位符为实际内容
       this.chatHistory.pop();
@@ -141,7 +152,8 @@ export default {
 
       const requestData = {
         message: message, // 当前消息
-        history: historyForApi // 历史记录
+        history: historyForApi, // 历史记录
+        model: this.selectedModel // 选中的模型
       };
 
       // 添加一个临时的 AI 回答占位符
@@ -163,7 +175,12 @@ export default {
       // ⚠️ 【重要说明】: 流式对话的完整实现需要后端接口 /system/deepseek/streamChat 保持连接，并以 SSE 格式返回数据。
       // 在实际项目中，您需要确保前端能够通过 `EventSource` 或 `fetch` API 持续接收数据。
 
-      const url = process.env.VUE_APP_BASE_API + `/system/deepseek/streamChat?message=${encodeURIComponent(message)}`;
+      // 加上 Token 参数，解决 EventSource 无法发送 Header 的问题
+      let urlStr = `/system/deepseek/streamChat?message=${encodeURIComponent(message)}&Authorization=${getToken()}`;
+      if (this.selectedModel) {
+        urlStr += `&model=${encodeURIComponent(this.selectedModel)}`;
+      }
+      const url = process.env.VUE_APP_BASE_API + urlStr;
 
       // 1. 添加 AI 消息占位符
       this.chatHistory.push({ role: 'assistant', content: '' });
@@ -186,11 +203,17 @@ export default {
           this.$modal.msgSuccess("流式对话完成");
         } else {
           try {
-            // 假设后端返回纯文本或 JSON 格式
-            currentAiMessage.content += data;
-            this.scrollToEnd();
+            // 解析 DeepSeek (类似 OpenAI) API 返回的标准 SSE JSON 数据块
+            const jsonObj = JSON.parse(data);
+            if (jsonObj.choices && jsonObj.choices.length > 0) {
+              const delta = jsonObj.choices[0].delta;
+              if (delta && delta.content) {
+                currentAiMessage.content += delta.content;
+                this.scrollToEnd();
+              }
+            }
           } catch (e) {
-            console.error("解析流数据失败:", e);
+            console.error("解析流数据失败:", e, "原始数据:", data);
           }
         }
       };
@@ -316,12 +339,15 @@ export default {
     justify-content: space-between;
     align-items: center;
 
-    .chat-mode-select {
+    .chat-mode-select,
+    .chat-model-select {
       display: flex;
       align-items: center;
+      margin-right: 15px;
       label {
         margin-right: 10px;
         color: #606266;
+        white-space: nowrap;
       }
     }
   }

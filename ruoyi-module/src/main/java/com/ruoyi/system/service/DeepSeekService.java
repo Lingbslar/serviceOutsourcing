@@ -55,19 +55,20 @@ public class DeepSeekService {
     /**
      * 调用DeepSeek API进行对话 (单次/多轮)
      */
-    public String chatCompletion(String message) throws IOException {
-        return chatCompletion(message, null);
+    public String chatCompletion(String message, String model) throws IOException {
+        return chatCompletion(message, null, model);
     }
 
     /**
      * 带对话历史的聊天
      */
-    public String chatCompletion(String message, List<Map<String, String>> history) throws IOException {
+    public String chatCompletion(String message, List<Map<String, String>> history, String model) throws IOException {
 
         List<Map<String, String>> messages = buildMessages(message, history);
 
         Map<String, Object> requestBody = new HashMap<>();
-        requestBody.put("model", deepSeekConfig.getModel());
+        String targetModel = (model == null || model.trim().isEmpty()) ? deepSeekConfig.getModel() : model;
+        requestBody.put("model", targetModel);
         requestBody.put("messages", messages);
         requestBody.put("stream", false);
         requestBody.put("max_tokens", 5000);
@@ -105,12 +106,14 @@ public class DeepSeekService {
      */
     public void streamChatCompletion(String message,
                                      List<Map<String, String>> history,
+                                     String model,
                                      Callback callback) {
 
         List<Map<String, String>> messages = buildMessages(message, history);
 
         Map<String, Object> requestBody = new HashMap<>();
-        requestBody.put("model", deepSeekConfig.getModel());
+        String targetModel = (model == null || model.trim().isEmpty()) ? deepSeekConfig.getModel() : model;
+        requestBody.put("model", targetModel);
         requestBody.put("stream", true);
         requestBody.put("messages", messages);
 

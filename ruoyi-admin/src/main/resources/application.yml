@@ -146,6 +146,6 @@ minio:
 deepseek:
   api:
     base-url: https://api.deepseek.com/v1
-    key: sk-9d8f11fdacb842948243acbab2b74f31
+    key: sk-e8d27b316c18466588d06d9c0eeaaabd
     model: deepseek-chat
     timeout: 100000
