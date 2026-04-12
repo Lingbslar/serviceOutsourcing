@@ -88,6 +88,12 @@
           <el-button
             size="mini"
             type="text"
+            icon="el-icon-magic-stick"
+            @click="handleEvaluate(scope.row)"
+          >AI 评测</el-button>
+          <el-button
+            size="mini"
+            type="text"
             icon="el-icon-delete"
             @click="handleDelete(scope.row)"
             v-hasPermi="['system:question:remove']"
@@ -131,16 +137,65 @@
         <el-button @click="cancel">取 消</el-button>
       </div>
     </el-dialog>
+
+    <!-- 选择模型对话框 -->
+    <el-dialog title="选择评测模型 (本地计算)" :visible.sync="evalDialogOpen" width="400px" append-to-body>
+      <el-form label-width="100px">
+        <el-form-item label="API 节点">
+          <el-select v-model="selectedConfigIndex" placeholder="请选择API节点" style="width: 100%">
+            <el-option
+              v-for="(config, index) in apiConfigs"
+              :key="index"
+              :label="config.name + ' (' + config.model + ')'"
+              :value="index">
+            </el-option>
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <div slot="footer" class="dialog-footer">
+        <el-button type="primary" @click="confirmEvaluation" :loading="evalLoading">立即评测</el-button>
+        <el-button @click="evalDialogOpen = false">取 消</el-button>
+      </div>
+    </el-dialog>
+
+    <!-- 显示评测结果对话框 -->
+    <el-dialog title="评测结果报告" :visible.sync="resultDialogOpen" width="700px" append-to-body>
+      <div v-if="evaluationResult" class="result-content">
+        <el-row :gutter="20">
+          <el-col :span="12">
+            <el-statistic title="平均得分" :value="evaluationResult.finalAverageScore" suffix="分"></el-statistic>
+          </el-col>
+        </el-row>
+        <el-divider>分项指标</el-divider>
+        <el-table :data="resultTableData" style="width: 100%">
+          <el-table-column prop="metric" label="指标" width="120" />
+          <el-table-column prop="score" label="映射得分" width="100" />
+          <el-table-column prop="details" label="计算过程详情" />
+        </el-table>
+        <el-divider>生成的回答</el-divider>
+        <p><strong>短回答：</strong>{{ evaluationResult.shortAnswer }}</p>
+        <p><strong>长回答：</strong>{{ evaluationResult.longAnswer }}</p>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
 <script>
 import { listQuestion, getQuestion, delQuestion, addQuestion, updateQuestion } from "@/api/system/question"
+import request from '@/utils/request'
 
 export default {
   name: "Question",
   data() {
     return {
+      evalDialogOpen: false,
+      resultDialogOpen: false,
+      evalLoading: false,
+      apiConfigs: [],
+      selectedConfigIndex: 0,
+      currentQuestionId: null,
+      evaluationResult: null,
+      resultTableData: [],
       // 遮罩层
       loading: true,
       // 选中数组
@@ -294,6 +349,55 @@ export default {
       this.download('system/question/export', {
         ...this.queryParams
       }, `question_${new Date().getTime()}.xlsx`)
+    },
+    /** AI评测按钮操作 */
+    handleEvaluate(row) {
+      this.currentQuestionId = row.questionId;
+      const saved = localStorage.getItem('deepseek_api_configs');
+      if (saved) {
+        this.apiConfigs = JSON.parse(saved);
+      } else {
+        this.apiConfigs = [
+          { name: '阿里云 (Qwen)', model: 'qwen-plus', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0' },
+          { name: 'DeepSeek 官方', model: 'deepseek-chat', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-36c6537064a8405da56e9dc895dfd271' }
+        ];
+      }
+      this.selectedConfigIndex = 0;
+      this.evalDialogOpen = true;
+    },
+    /** 确认评测并开始 */
+    confirmEvaluation() {
+      this.evalLoading = true;
+      const config = this.apiConfigs[this.selectedConfigIndex];
+      request({
+        url: '/system/llm/evaluation/generateAnswer',
+        method: 'get',
+        params: {
+          questionId: this.currentQuestionId,
+          model: config.model,
+          baseUrl: config.baseUrl,
+          apiKey: config.apiKey
+        }
+      }).then(response => {
+        this.evaluationResult = response.data;
+        this.formatResultTableData(response.data.evaluationResults);
+        this.evalLoading = false;
+        this.evalDialogOpen = false;
+        this.resultDialogOpen = true;
+      }).catch(() => {
+        this.evalLoading = false;
+      });
+    },
+    /** 格式化评测结果以表格显示 */
+    formatResultTableData(results) {
+      this.resultTableData = Object.keys(results).map(key => {
+        const detail = JSON.parse(results[key]);
+        return {
+          metric: key.replace('_Evaluation', ''),
+          score: detail.得分,
+          details: detail.计算过程
+        }
+      });
     }
   }
 }

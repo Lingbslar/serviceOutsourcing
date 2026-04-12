@@ -107,10 +107,16 @@ export default {
         // 提供默认值
         this.apiConfigs = [
           {
-            name: '默认通义千问 (后端)',
+            name: '阿里云 (Qwen)',
             model: 'qwen-plus',
-            baseUrl: '',
-            apiKey: ''
+            baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
+            apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0'
+          },
+          {
+            name: 'DeepSeek 官方',
+            model: 'deepseek-chat',
+            baseUrl: 'https://api.deepseek.com/v1',
+            apiKey: 'sk-36c6537064a8405da56e9dc895dfd271'
           }
         ];
         localStorage.setItem('deepseek_api_configs', JSON.stringify(this.apiConfigs));

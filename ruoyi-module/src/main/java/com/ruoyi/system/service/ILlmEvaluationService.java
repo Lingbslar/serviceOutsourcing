@@ -14,14 +14,12 @@ import java.util.Map;
  */
 public interface ILlmEvaluationService {
 
-    /**
-     * 根据问题ID，提取数据并调用大模型生成短回答和长回答，并进行四种方法评测。
-     *
-     * @param questionId 待评测问题的ID
-     * @return 包含回答、Prompt 和 评测结果的响应对象
-     * @throws Exception 如果数据查找或API调用失败
-     */
     LlmEvaluationResponse evaluateQuestion(Long questionId) throws Exception;
+
+    /**
+     * 重载版本的评测方法，支持动态传入模型配置参数。
+     */
+    LlmEvaluationResponse evaluateQuestion(Long questionId, String model, String baseUrl, String apiKey) throws Exception;
 
     /**
      * 调用DeepSeek进行BLEU评测。
@@ -32,6 +30,7 @@ public interface ILlmEvaluationService {
      * @return DeepSeek返回的BLEU评测结果JSON字符串
      */
     String evaluateWithBleu(LlmEvaluationQuestion question, String llmShortAnswer, String llmLongAnswer) throws IOException;
+    String evaluateWithBleu(LlmEvaluationQuestion question, String llmShortAnswer, String llmLongAnswer, String model, String baseUrl, String apiKey) throws IOException;
 
     /**
      * 调用DeepSeek进行ROUGE评测。
@@ -42,6 +41,7 @@ public interface ILlmEvaluationService {
      * @return DeepSeek返回的ROUGE评测结果JSON字符串
      */
     String evaluateWithRouge(LlmEvaluationQuestion question, String llmShortAnswer, String llmLongAnswer) throws IOException;
+    String evaluateWithRouge(LlmEvaluationQuestion question, String llmShortAnswer, String llmLongAnswer, String model, String baseUrl, String apiKey) throws IOException;
 
     /**
      * 调用DeepSeek进行CharF评测。
@@ -52,6 +52,7 @@ public interface ILlmEvaluationService {
      * @return DeepSeek返回的CharF评测结果JSON字符串
      */
     String evaluateWithCharF(LlmEvaluationQuestion question, String llmShortAnswer, String llmLongAnswer) throws IOException;
+    String evaluateWithCharF(LlmEvaluationQuestion question, String llmShortAnswer, String llmLongAnswer, String model, String baseUrl, String apiKey) throws IOException;
 
     /**
      * 调用DeepSeek进行BERTScore多维度评测 (主要针对长回答)。
@@ -61,6 +62,7 @@ public interface ILlmEvaluationService {
      * @return DeepSeek返回的BERTScore评测结果JSON字符串
      */
     String evaluateWithBertScore(LlmEvaluationQuestion question, String llmLongAnswer) throws IOException;
+    String evaluateWithBertScore(LlmEvaluationQuestion question, String llmLongAnswer, String model, String baseUrl, String apiKey) throws IOException;
 
     /**
      * 辅助方法：从DeepSeek返回的JSON字符串中解析出“得分”。

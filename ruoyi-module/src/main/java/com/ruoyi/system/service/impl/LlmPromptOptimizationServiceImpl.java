@@ -15,6 +15,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * 大模型Prompt优化与自评测服务实现
@@ -151,27 +152,75 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
         String shortAnswerPrompt = fullPrompt + "\n请提供简洁答案。 英文回答";
         String longAnswerPrompt = fullPrompt + "\n请提供详细答案。 英文回答";
 
-        // --- 2. API 调用：获取短回答和长回答 ---
-        String shortAnswer = "AI服务调用失败，无法生成短回答。";
-        String longAnswer = "AI服务调用失败，无法生成长回答。";
+        // --- 2. 并行调用 API：获取短回答和长回答 ---
+        final String finalModel = model;
+        final String finalBaseUrl = baseUrl;
+        final String finalApiKey = apiKey;
+        
+        CompletableFuture<String> shortAnswerFuture = CompletableFuture.supplyAsync(() -> {
+            try {
+                return deepSeekService.chatCompletion(shortAnswerPrompt, finalModel, finalBaseUrl, finalApiKey);
+            } catch (Exception e) {
+                System.err.println("DeepSeek 短回答调用失败: " + e.getMessage());
+                return "AI服务调用失败，无法生成短回答。";
+            }
+        });
 
-        try {
-            // 注意：这里需要确保 DeepSeekService.chatCompletion 能正确处理两个请求并返回结果
-            // 实际应用中可能需要串行调用两次或使用批量接口
-            shortAnswer = deepSeekService.chatCompletion(shortAnswerPrompt, model, baseUrl, apiKey);
-            longAnswer = deepSeekService.chatCompletion(longAnswerPrompt, model, baseUrl, apiKey);
-        } catch (IOException e) {
-            System.err.println("DeepSeek 回答调用失败: " + e.getMessage());
-        }
+        CompletableFuture<String> longAnswerFuture = CompletableFuture.supplyAsync(() -> {
+            try {
+                return deepSeekService.chatCompletion(longAnswerPrompt, finalModel, finalBaseUrl, finalApiKey);
+            } catch (Exception e) {
+                System.err.println("DeepSeek 长回答调用失败: " + e.getMessage());
+                return "AI服务调用失败，无法生成长回答。";
+            }
+        });
 
-        // --- 3. 调用评测方法并收集结果 (使用 ILlmEvaluationService) ---
+        String shortAnswer = shortAnswerFuture.join();
+        String longAnswer = longAnswerFuture.join();
+
+        // --- 3. 并行调用评测方法并收集结果 ---
         Map<String, String> evaluationResults = new HashMap<>();
+        
+        final String fShortAnswer = shortAnswer;
+        final String fLongAnswer = longAnswer;
 
-        String bleuResult = llmEvaluationService.evaluateWithBleu(question, shortAnswer, longAnswer);
-        String rougeResult = llmEvaluationService.evaluateWithRouge(question, shortAnswer, longAnswer);
-        String charfResult = llmEvaluationService.evaluateWithCharF(question, shortAnswer, longAnswer);
-        String bertScoreResult = llmEvaluationService.evaluateWithBertScore(question, longAnswer);
+        CompletableFuture<String> bleuFuture = CompletableFuture.supplyAsync(() -> {
+            try {
+                return llmEvaluationService.evaluateWithBleu(question, fShortAnswer, fLongAnswer, finalModel, finalBaseUrl, finalApiKey);
+            } catch (Exception e) {
+                return "{\"error\": \"BLEU 评测服务调用失败\"}";
+            }
+        });
 
+        CompletableFuture<String> rougeFuture = CompletableFuture.supplyAsync(() -> {
+            try {
+                return llmEvaluationService.evaluateWithRouge(question, fShortAnswer, fLongAnswer, finalModel, finalBaseUrl, finalApiKey);
+            } catch (Exception e) {
+                return "{\"error\": \"ROUGE 评测服务调用失败\"}";
+            }
+        });
+
+        CompletableFuture<String> charfFuture = CompletableFuture.supplyAsync(() -> {
+            try {
+                return llmEvaluationService.evaluateWithCharF(question, fShortAnswer, fLongAnswer, finalModel, finalBaseUrl, finalApiKey);
+            } catch (Exception e) {
+                return "{\"error\": \"CharF 评测服务调用失败\"}";
+            }
+        });
+
+        CompletableFuture<String> bertScoreFuture = CompletableFuture.supplyAsync(() -> {
+            try {
+                return llmEvaluationService.evaluateWithBertScore(question, fLongAnswer, finalModel, finalBaseUrl, finalApiKey);
+            } catch (Exception e) {
+                return "{\"error\": \"BERTScore 评测服务调用失败\"}";
+            }
+        });
+
+        String bleuResult = bleuFuture.join();
+        String rougeResult = rougeFuture.join();
+        String charfResult = charfFuture.join();
+        String bertScoreResult = bertScoreFuture.join();
+        
         evaluationResults.put("BLEU_Evaluation", bleuResult);
         evaluationResults.put("ROUGE_Evaluation", rougeResult);
         evaluationResults.put("CharF_Evaluation", charfResult);

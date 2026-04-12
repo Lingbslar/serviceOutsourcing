@@ -40,11 +40,13 @@ public class LlmEvaluationController extends BaseController {
     // 3. 操作日志记录：记录用户执行 AI 评测生成操作
     @Log(title = "AI评测生成", businessType = BusinessType.OTHER)
     @GetMapping("/generateAnswer")
-    public AjaxResult generateAnswer(@RequestParam Long questionId) {
+    public AjaxResult generateAnswer(
+            @RequestParam Long questionId,
+            @RequestParam(required = false) String model,
+            @RequestParam(required = false) String baseUrl,
+            @RequestParam(required = false) String apiKey) {
         try {
-            // 1. 调用业务层方法，该方法会完成数据提取、Prompt格式化和两次AI调用
-            // 假设 LlmEvaluationResponse DTO 及其 Service 层已被更新，以包含 shortPrompt 和 longPrompt 字段
-            LlmEvaluationResponse response = llmEvaluationService.evaluateQuestion(questionId);
+            LlmEvaluationResponse response = llmEvaluationService.evaluateQuestion(questionId, model, baseUrl, apiKey);
 
             // 2. 成功返回，数据部分包含 LlmEvaluationResponse 对象
             // 前端接收到后，可以通过 data.shortAnswer, data.longAnswer, data.shortPrompt 和 data.longPrompt 获取对应结果
