@@ -224,4 +224,67 @@ public class BizFileInfoController extends BaseController
         return toAjax(bizFileInfoService.softDeleteBizFileInfoByFileIds(fileIds));
     }
 
+    /**
+     * MinIO 文件下载
+     * 
+     * @param fileId 文件ID
+     * @param response 响应
+     */
+    @PreAuthorize("@ss.hasPermi('minio:file:download')")
+    @Log(title = "MinIO 文件元数据信息", businessType = BusinessType.EXPORT)
+    @GetMapping("/download/{fileId}")
+    @ApiOperation(value = "文件下载", notes = "根据fileId下载MinIO中的对应文件")
+    public void download(@PathVariable("fileId") Long fileId, HttpServletResponse response) {
+        try {
+            BizFileInfo fileInfo = bizFileInfoService.selectBizFileInfoByFileId(fileId);
+            if (fileInfo == null) {
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"code\":500,\"msg\":\"文件资源不存在\"}");
+                return;
+            }
+
+            // 获取对象名称（即 MinIO 中的真实路径）
+            String objectName = fileInfo.getObjectName();
+            String originalName = fileInfo.getOriginalName();
+            if (originalName == null || originalName.trim().isEmpty()) {
+                originalName = "downloaded_file";
+            }
+
+            // 从 Minio 客户端获取文件流
+            java.io.InputStream in = minioTemplate.getMinioClient().getObject(
+                    io.minio.GetObjectArgs.builder()
+                            .bucket(minioTemplate.getBucketName())
+                            .object(objectName)
+                            .build()
+            );
+
+            // 清空并设置响应头
+            response.reset();
+            response.setCharacterEncoding("UTF-8");
+            response.setContentType("application/octet-stream");
+            // 使用 URLEncoder 对原文件名进行编码，防止中文乱码
+            response.setHeader("Content-Disposition", "attachment; filename=" + java.net.URLEncoder.encode(originalName, "UTF-8"));
+
+            // 写入响应输出流
+            byte[] buffer = new byte[8192];
+            int len;
+            javax.servlet.ServletOutputStream out = response.getOutputStream();
+            while ((len = in.read(buffer)) > 0) {
+                out.write(buffer, 0, len);
+            }
+            out.flush();
+            in.close();
+            out.close();
+        } catch (Exception e) {
+            e.printStackTrace();
+            try {
+                response.reset();
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"code\":500,\"msg\":\"文件下载失败: " + e.getMessage() + "\"}");
+            } catch (java.io.IOException ex) {
+                ex.printStackTrace();
+            }
+        }
+    }
+
 }
