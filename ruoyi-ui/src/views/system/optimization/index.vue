@@ -158,6 +158,7 @@ export default {
       modelSelectDialogVisible: false,
       apiConfigs: [],
       selectedConfigIndex: 0,
+      overrideModel: '',
 
       // 存储用户输入的参数
       inputParams: {
@@ -200,11 +201,18 @@ export default {
         this.apiConfigs = JSON.parse(saved);
       } else {
         this.apiConfigs = [
-          { name: '阿里云 (Qwen)', model: 'qwen-plus', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0' },
-          { name: 'DeepSeek 官方', model: 'deepseek-chat', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-36c6537064a8405da56e9dc895dfd271' }
+          { name: '阿里 Qwen-Plus (默认)', model: 'qwen-plus', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0' },
+          { name: '阿里 Qwen-Max (最强)', model: 'qwen-max', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0' },
+          { name: 'DeepSeek Chat (V3)', model: 'deepseek-chat', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-36c6537064a8405da56e9dc895dfd271' },
+          { name: 'DeepSeek Reasoner (R1)', model: 'deepseek-reasoner', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-36c6537064a8405da56e9dc895dfd271' }
         ];
       }
       this.selectedConfigIndex = 0;
+      this.overrideModel = this.apiConfigs[0].model;
+    },
+    /** 节点选后同步更新模型选项 */
+    onConfigChange(index) {
+      this.overrideModel = this.apiConfigs[index].model;
     },
     goToConfig() {
       this.$router.push('/system/deepseek/config');
@@ -226,7 +234,7 @@ export default {
     handleStartOptimization() {
       const config = this.apiConfigs[this.selectedConfigIndex];
       if (config) {
-        this.inputParams.model = config.model;
+        this.inputParams.model = this.overrideModel; // 使用选择的具体模型
         this.inputParams.baseUrl = config.baseUrl;
         this.inputParams.apiKey = config.apiKey;
       }

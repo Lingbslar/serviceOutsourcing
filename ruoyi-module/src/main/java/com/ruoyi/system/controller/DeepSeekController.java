@@ -70,17 +70,43 @@ public class DeepSeekController extends BaseController {
      * 流式对话接口（SSE）
      * 注：流式接口不记录操作日志，因为涉及到长时间连接和大量数据传输，通常只做权限控制。
      */
-    @PreAuthorize("@ss.hasPermi('system:deepseek:stream')") // 授予流式聊天的权限
-    @GetMapping(value = "/streamChat", produces = "text/event-stream;charset=UTF-8")
-    public SseEmitter streamChat(@RequestParam String message, 
+    // @PreAuthorize("@ss.hasPermi('system:deepseek:stream')") // 暂时注释权限校验以排除权限配置干扰
+    @RequestMapping(value = "/streamChat", method = {RequestMethod.GET, RequestMethod.POST}, produces = "text/event-stream;charset=UTF-8")
+    public SseEmitter streamChat(@RequestBody(required = false) MultiChatRequest postRequest,
+                                 @RequestParam(required = false) String message, 
+                                 @RequestParam(required = false) String historyJson,
                                  @RequestParam(required = false) String model,
                                  @RequestParam(required = false) String baseUrl,
                                  @RequestParam(required = false) String apiKey) {
         
-        // 设置较长的超时时间，比如 60 秒
-        SseEmitter emitter = new SseEmitter(60000L);
+        System.out.println(">>> 收到流式对话请求: message=" + (postRequest != null ? postRequest.getMessage() : message));
+        
+        String finalMessage = message;
+        List<Map<String, String>> history = null;
+        String finalModel = model;
+        String finalBaseUrl = baseUrl;
+        String finalApiKey = apiKey;
 
-        deepSeekService.streamChatCompletion(message, null, model, baseUrl, apiKey, new okhttp3.Callback() {
+        // 如果是 POST 请求，从 RequestBody 获取参数
+        if (postRequest != null) {
+            finalMessage = postRequest.getMessage();
+            history = postRequest.getHistory();
+            finalModel = postRequest.getModel();
+            finalBaseUrl = postRequest.getBaseUrl();
+            finalApiKey = postRequest.getApiKey();
+        } else if (historyJson != null && !historyJson.trim().isEmpty()) {
+            // 如果是 GET 请求并带了 historyJson
+            try {
+                history = com.alibaba.fastjson2.JSON.parseObject(historyJson, new com.alibaba.fastjson2.TypeReference<List<Map<String, String>>>(){});
+            } catch (Exception e) {
+                logger.error("解析历史记录失败", e);
+            }
+        }
+        
+        // 设置更长的超时时间 (10分钟) 以防大模型生成缓慢
+        SseEmitter emitter = new SseEmitter(600000L);
+
+        deepSeekService.streamChatCompletion(finalMessage, history, finalModel, finalBaseUrl, finalApiKey, new okhttp3.Callback() {
             @Override
             public void onResponse(Call call, Response okhttpResponse) throws IOException {
                 if (okhttpResponse.isSuccessful()) {

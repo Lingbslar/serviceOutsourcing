@@ -142,13 +142,25 @@
     <el-dialog title="选择评测模型 (本地计算)" :visible.sync="evalDialogOpen" width="400px" append-to-body>
       <el-form label-width="100px">
         <el-form-item label="API 节点">
-          <el-select v-model="selectedConfigIndex" placeholder="请选择API节点" style="width: 100%">
+          <el-select v-model="selectedConfigIndex" placeholder="请选择API节点" style="width: 100%" @change="onConfigChange">
             <el-option
               v-for="(config, index) in apiConfigs"
               :key="index"
-              :label="config.name + ' (' + config.model + ')'"
+              :label="config.name"
               :value="index">
             </el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item label="具体模型">
+          <el-select v-model="overrideModel" placeholder="选择模型" style="width: 100%" filterable allow-create>
+            <el-option-group v-for="group in modelTypeOptions" :key="group.label" :label="group.label">
+              <el-option
+                v-for="item in group.options"
+                :key="item"
+                :label="item"
+                :value="item">
+              </el-option>
+            </el-option-group>
           </el-select>
         </el-form-item>
       </el-form>
@@ -196,6 +208,12 @@ export default {
       currentQuestionId: null,
       evaluationResult: null,
       resultTableData: [],
+      // 模型二级选择
+      overrideModel: '',
+      modelTypeOptions: [
+        { label: 'DeepSeek', options: ['deepseek-chat', 'deepseek-reasoner'] },
+        { label: '通义千问', options: ['qwen-turbo', 'qwen-plus', 'qwen-max', 'qwen-long'] }
+      ],
       // 遮罩层
       loading: true,
       // 选中数组
@@ -358,12 +376,19 @@ export default {
         this.apiConfigs = JSON.parse(saved);
       } else {
         this.apiConfigs = [
-          { name: '阿里云 (Qwen)', model: 'qwen-plus', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0' },
-          { name: 'DeepSeek 官方', model: 'deepseek-chat', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-36c6537064a8405da56e9dc895dfd271' }
+          { name: '阿里 Qwen-Plus (默认)', model: 'qwen-plus', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0' },
+          { name: '阿里 Qwen-Max (最强)', model: 'qwen-max', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0' },
+          { name: 'DeepSeek Chat (V3)', model: 'deepseek-chat', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-36c6537064a8405da56e9dc895dfd271' },
+          { name: 'DeepSeek Reasoner (R1)', model: 'deepseek-reasoner', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-36c6537064a8405da56e9dc895dfd271' }
         ];
       }
       this.selectedConfigIndex = 0;
+      this.overrideModel = this.apiConfigs[0].model;
       this.evalDialogOpen = true;
+    },
+    /** 选中节点变动 */
+    onConfigChange(index) {
+      this.overrideModel = this.apiConfigs[index].model;
     },
     /** 确认评测并开始 */
     confirmEvaluation() {
@@ -374,7 +399,7 @@ export default {
         method: 'get',
         params: {
           questionId: this.currentQuestionId,
-          model: config.model,
+          model: this.overrideModel, // 使用覆盖模型
           baseUrl: config.baseUrl,
           apiKey: config.apiKey
         }
