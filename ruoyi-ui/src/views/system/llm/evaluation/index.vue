@@ -164,6 +164,29 @@
         <el-button @click="openDetail = false">关 闭</el-button>
       </div>
     </el-dialog>
+    
+    <!-- 选择模型节点的对话框 -->
+    <el-dialog title="选择评测节点与模型" :visible.sync="modelSelectDialogVisible" width="450px" append-to-body>
+      <el-form label-width="100px">
+        <el-form-item label="API 节点">
+          <el-select v-model="selectedConfigIndex" placeholder="请选择API节点" style="width: 100%">
+            <el-option
+              v-for="(config, index) in apiConfigs"
+              :key="index"
+              :label="config.name + ' (' + config.model + ')'"
+              :value="index">
+            </el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="text" size="mini" icon="el-icon-setting" @click="goToConfig">前往管理模型配置</el-button>
+        </el-form-item>
+      </el-form>
+      <div slot="footer" class="dialog-footer">
+        <el-button type="primary" @click="confirmModelAndPredict">开 始 评 测</el-button>
+        <el-button @click="modelSelectDialogVisible = false">取 消</el-button>
+      </div>
+    </el-dialog>
   </div>
 </template>
 
@@ -205,6 +228,12 @@ export default {
       chatHistory: [],
       userMessage: '',
       chatLoading: false,
+
+      // 模型选择
+      modelSelectDialogVisible: false,
+      apiConfigs: [],
+      selectedConfigIndex: 0,
+      predictedRow: null, // 临时存储待预测的行
     }
   },
   created() {
@@ -260,8 +289,29 @@ export default {
       this.openDetail = true;
     },
 
-    /** 预测按钮操作 */
+    /** 预测按钮操作 - 修改为先选择模型 */
     handlePredict(row) {
+      this.predictedRow = row;
+      const saved = localStorage.getItem('deepseek_api_configs');
+      if (saved) {
+        this.apiConfigs = JSON.parse(saved);
+      } else {
+        this.apiConfigs = [
+           { name: '阿里云 (Qwen)', model: 'qwen-plus', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0' },
+           { name: 'DeepSeek 官方', model: 'deepseek-chat', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-36c6537064a8405da56e9dc895dfd271' }
+        ];
+      }
+      this.selectedConfigIndex = 0;
+      this.modelSelectDialogVisible = true;
+    },
+
+    /** 确认模型并开始预测 */
+    confirmModelAndPredict() {
+      if (this.predictedRow == null) return;
+      const row = this.predictedRow;
+      const config = this.apiConfigs[this.selectedConfigIndex];
+      
+      this.modelSelectDialogVisible = false;
       this.currentQuestion = row
       this.isListView = false // 切换到评测对话视图
       this.evaluationResult = {} // 清空上次结果
@@ -269,21 +319,35 @@ export default {
 
       // 1. 发起 AI 评测请求
       this.$modal.loading("正在调用大模型进行生成和评测...");
-      generateAnswerAndEvaluate(row.questionId).then(response => {
+      
+      const params = {
+        questionId: row.questionId,
+        model: config.model,
+        baseUrl: config.baseUrl,
+        apiKey: config.apiKey
+      };
+
+      generateAnswerAndEvaluate(params).then(response => {
         this.evaluationResult = response.data
         this.$modal.closeLoading();
         this.$modal.msgSuccess("评测结果获取成功!");
 
-        // 初始化对话历史，将核心问题作为第一条用户消息
+        // 初始化对话历史
         const coreQuestion = row.questionContent || 'N/A';
         this.chatHistory.push({ role: 'user', content: coreQuestion });
-        this.chatHistory.push({ role: 'ai', content: `AI已根据您的核心问题生成初始回答，请查看右侧结果。您可以继续提问：` });
+        this.chatHistory.push({ role: 'ai', content: `AI[${config.name}]已根据您的核心问题生成初始回答...` });
 
       }).catch(() => {
         this.$modal.closeLoading();
         this.$modal.msgError("评测失败，请检查服务连接!");
         this.isListView = true; // 失败则返回列表
       })
+    },
+
+    /** 跳转到配置页 */
+    goToConfig() {
+      this.$router.push('/system/deepseek/config');
+      this.modelSelectDialogVisible = false;
     },
 
     /** 多轮对话发送 (已修复结果解析) */
@@ -302,9 +366,13 @@ export default {
         content: msg.content
       })).slice(0, -1);
 
+      const config = this.apiConfigs[this.selectedConfigIndex] || {};
       const data = {
         message: userMsg,
         history: history,
+        model: config.model,
+        baseUrl: config.baseUrl,
+        apiKey: config.apiKey
       }
 
       multiTurnChat(data).then(response => {

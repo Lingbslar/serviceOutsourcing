@@ -19,13 +19,13 @@ export function listQuestionForEvaluation(queryParams) {
 
 /**
  * 根据问题ID调用大模型生成答案并进行自动评测
- * @param questionId
+ * @param params {questionId, model, baseUrl, apiKey}
  */
-export function generateAnswerAndEvaluate(questionId) {
+export function generateAnswerAndEvaluate(params) {
   return request({
     url: evaluationUrl + '/generateAnswer',
     method: 'get',
-    params: { questionId }
+    params: params
   })
 }
 
