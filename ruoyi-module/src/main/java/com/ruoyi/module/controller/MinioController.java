@@ -98,31 +98,53 @@ public class MinioController extends BaseController {
     }
 
     /**
-     * MinIO文件下载接口 (保持不变，因为它是通用的)
+     * MinIO文件下载接口
      */
     @PreAuthorize("@ss.hasPermi('module:minio:download')")
     @Log(title = "文件下载", businessType = BusinessType.OTHER)
-    @GetMapping("/download")
+    @PostMapping("/download")
     @ApiOperation(value = "下载文件内容", notes = "根据MinIO路径(objectName)下载文件内容")
     public void minioDownloadFile(
-            @ApiParam(name = "objectName", value = "文件在MinIO中的路径（必须与上传路径格式一致）", required = true)
-            @RequestParam("objectName") String objectName,
+            @ApiParam(name = "objectName", value = "文件在MinIO中的路径", required = true)
+            String objectName,
             HttpServletResponse response) {
         try {
-            // 此方法依赖于前端传入的 objectName 必须是正确的 MinIO 路径
-            minioTemplate.getObject(objectName, response);
+            if (StringUtils.isEmpty(objectName)) {
+                return;
+            }
+
+            // 获取纯文件名（去掉路径部分），防止浏览器下载失败
+            String fileName = objectName;
+            if (fileName.contains("/")) {
+                fileName = fileName.substring(fileName.lastIndexOf("/") + 1);
+            }
+
+            // 从 Minio 下载
+            java.io.InputStream in = minioTemplate.getMinioClient().getObject(
+                    io.minio.GetObjectArgs.builder()
+                            .bucket(minioBucketName)
+                            .object(objectName)
+                            .build()
+            );
+
+            // 设置响应头
+            response.reset();
+            response.setCharacterEncoding("UTF-8");
+            response.setContentType("application/octet-stream");
+            response.setHeader("Content-Disposition", "attachment; filename=" + java.net.URLEncoder.encode(fileName, "UTF-8"));
+
+            byte[] buffer = new byte[8192];
+            int len;
+            javax.servlet.ServletOutputStream out = response.getOutputStream();
+            while ((len = in.read(buffer)) > 0) {
+                out.write(buffer, 0, len);
+            }
+            out.flush();
+            in.close();
+            out.close();
 
         } catch (Exception e) {
-            // 强制输出日志，用于捕获静默异常
-            System.err.printf("【MinIO严重错误】下载失败，对象：%s，错误信息：%s%n", objectName, e.getMessage());
-            e.printStackTrace(); // 必须保留
-
-            // ... (后续的 response.sendError 逻辑)
-            try {
-                response.sendError(500, "文件下载失败：" + e.getMessage());
-            } catch (Exception ioException) {
-                // 忽略二次异常
-            }
+            e.printStackTrace();
         }
     }
 

@@ -147,17 +147,13 @@ export default {
 
     /** 文件下载 */
     handleDownload(objectName) {
-      this.$modal.loading(`正在准备下载文件: ${objectName}`);
-      // 调用 API，API 已经配置了 responseType: 'blob'
-      minioDownloadFile(objectName).then(response => {
-        this.$modal.closeLoading();
-        // 使用 RuoYi 的通用下载工具 (假设已混入或注册)
-        this.download(response.data, objectName);
-      }).catch(error => {
-        this.$modal.closeLoading();
-        // 后端会在异常时发送 500 错误信息，前端需处理
-        this.$modal.msgError(error.msg || "文件下载失败!");
-      });
+      let fileName = objectName;
+      if (fileName.includes("/")) {
+        fileName = fileName.substring(fileName.lastIndexOf("/") + 1);
+      }
+      this.download('minio1/download', {
+        objectName: objectName
+      }, fileName)
     },
 
     /** 文件删除 */

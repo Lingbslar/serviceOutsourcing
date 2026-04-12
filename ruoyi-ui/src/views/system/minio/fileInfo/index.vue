@@ -146,32 +146,13 @@ export default {
 
     /** 文件下载 */
     handleDownload(objectName) {
-      this.$modal.loading(`正在准备下载文件: ${objectName}`);
-      minioDownloadFile(objectName).then(response => {
-        this.$modal.closeLoading();
-        const blob = response.data;
-
-        // 检查 Blob 内容是否是 JSON 错误 (用于处理下载失败的非文件流响应)
-        if (blob.type.includes('json') || blob.type.includes('text/html')) {
-          const reader = new FileReader();
-          reader.onload = () => {
-            try {
-              const errorObj = JSON.parse(reader.result);
-              this.$modal.msgError(errorObj.msg || '下载请求失败，请检查权限。');
-            } catch (e) {
-              this.$modal.msgError('下载失败，服务器返回了非标准响应。');
-            }
-          };
-          reader.readAsText(blob);
-        } else {
-          // 成功：调用下载工具处理文件流 (假设 this.download 可用)
-          this.download(blob, objectName);
-          this.$modal.msgSuccess("文件下载成功!");
-        }
-      }).catch(error => {
-        this.$modal.closeLoading();
-        this.$modal.msgError(error.msg || "下载失败!");
-      });
+      let fileName = objectName;
+      if (fileName.includes("/")) {
+        fileName = fileName.substring(fileName.lastIndexOf("/") + 1);
+      }
+      this.download('minio1/download', {
+        objectName: objectName
+      }, fileName)
     }, // <-- 修复点：确保这里有逗号
 
     /** 文件删除 */

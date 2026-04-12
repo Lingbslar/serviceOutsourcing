@@ -227,19 +227,21 @@ public class BizFileInfoController extends BaseController
     /**
      * MinIO 文件下载
      * 
-     * @param fileId 文件ID
+     * @param bizFileInfo 包含文件ID的对象
      * @param response 响应
      */
     @PreAuthorize("@ss.hasPermi('minio:file:download')")
     @Log(title = "MinIO 文件元数据信息", businessType = BusinessType.EXPORT)
-    @GetMapping("/download/{fileId}")
+    @PostMapping("/download")
     @ApiOperation(value = "文件下载", notes = "根据fileId下载MinIO中的对应文件")
-    public void download(@PathVariable("fileId") Long fileId, HttpServletResponse response) {
+    public void download(BizFileInfo bizFileInfo, HttpServletResponse response) {
         try {
+            Long fileId = bizFileInfo.getFileId();
+            if (fileId == null) {
+                return;
+            }
             BizFileInfo fileInfo = bizFileInfoService.selectBizFileInfoByFileId(fileId);
             if (fileInfo == null) {
-                response.setContentType("application/json;charset=UTF-8");
-                response.getWriter().write("{\"code\":500,\"msg\":\"文件资源不存在\"}");
                 return;
             }
 
@@ -253,7 +255,7 @@ public class BizFileInfoController extends BaseController
             // 从 Minio 客户端获取文件流
             java.io.InputStream in = minioTemplate.getMinioClient().getObject(
                     io.minio.GetObjectArgs.builder()
-                            .bucket(minioTemplate.getBucketName())
+                            .bucket(fileInfo.getBucketName() != null ? fileInfo.getBucketName() : minioTemplate.getBucketName())
                             .object(objectName)
                             .build()
             );
@@ -277,13 +279,6 @@ public class BizFileInfoController extends BaseController
             out.close();
         } catch (Exception e) {
             e.printStackTrace();
-            try {
-                response.reset();
-                response.setContentType("application/json;charset=UTF-8");
-                response.getWriter().write("{\"code\":500,\"msg\":\"文件下载失败: " + e.getMessage() + "\"}");
-            } catch (java.io.IOException ex) {
-                ex.printStackTrace();
-            }
         }
     }
 

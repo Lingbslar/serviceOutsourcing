@@ -104,16 +104,23 @@
           <el-button
             size="mini"
             type="text"
+            icon="el-icon-download"
+            @click="handleDownload(scope.row)"
+            v-hasPermi="['minio:file:download']"
+          >下载</el-button>
+          <el-button
+            size="mini"
+            type="text"
             icon="el-icon-edit"
             @click="handleUpdate(scope.row)"
-            v-hasPermi="['system:info:edit']"
+            v-hasPermi="['minio:file:edit']"
           >修改</el-button>
           <el-button
             size="mini"
             type="text"
             icon="el-icon-delete"
             @click="handleDelete(scope.row)"
-            v-hasPermi="['system:info:remove']"
+            v-hasPermi="['minio:file:remove']"
           >删除</el-button>
         </template>
       </el-table-column>
@@ -320,9 +327,15 @@ export default {
         this.$modal.msgSuccess("删除成功")
       }).catch(() => {})
     },
+    /** 下载按钮操作 */
+    handleDownload(row) {
+      this.download('minio/download', {
+        fileId: row.fileId
+      }, row.originalName)
+    },
     /** 导出按钮操作 */
     handleExport() {
-      this.download('system/info/export', {
+      this.download('minio/export', {
         ...this.queryParams
       }, `info_${new Date().getTime()}.xlsx`)
     }

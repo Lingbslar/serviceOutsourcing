@@ -22,13 +22,13 @@ export function minioUploadFile(file) {
 }
 
 // 2. 文件下载
-// 对应后端：GET /minio1/download?objectName=xxx
+// 对应后端：POST /minio1/download (使用 JSON 参数)
 export function minioDownloadFile(objectName) {
   return request({
     url: '/minio1/download',
-    method: 'get',
-    params: { objectName },
-    responseType: 'blob' // 必须设置！
+    method: 'post',
+    data: { objectName },
+    responseType: 'blob'
   })
 }
 
