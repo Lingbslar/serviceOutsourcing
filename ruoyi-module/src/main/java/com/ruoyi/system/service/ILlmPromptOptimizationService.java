@@ -17,7 +17,7 @@ public interface ILlmPromptOptimizationService {
      * 4. 对最佳Prompt进行多次重复评测（Final_ReEval）以获取稳定分数。
      *
      * @param questionId 待评测问题的ID
-     * @param initialPrompt 初始Prompt模板
+     * @param initialPrompt 初始 Prompt模板
      * @return 包含优化历史和最终稳定得分的结果Map
      * @throws Exception 如果操作失败
      */
