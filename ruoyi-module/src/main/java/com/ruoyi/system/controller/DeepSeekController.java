@@ -37,9 +37,12 @@ public class DeepSeekController extends BaseController {
     @PreAuthorize("@ss.hasPermi('system:deepseek:chat')") // 授予单次聊天的权限
     @Log(title = "DeepSeek AI对话", businessType = BusinessType.OTHER) // 记录非CRUD操作日志
     @PostMapping("/chat")
-    public AjaxResult chat(@RequestParam String message, @RequestParam(required = false) String model) {
+    public AjaxResult chat(@RequestParam String message, 
+                           @RequestParam(required = false) String model,
+                           @RequestParam(required = false) String baseUrl,
+                           @RequestParam(required = false) String apiKey) {
         try {
-            String response = deepSeekService.chatCompletion(message, model);
+            String response = deepSeekService.chatCompletion(message, model, baseUrl, apiKey);
             return AjaxResult.success("操作成功", response);
         } catch (IOException e) {
             logger.error("DeepSeek API调用失败", e);
@@ -55,7 +58,7 @@ public class DeepSeekController extends BaseController {
     @PostMapping("/multiChat")
     public AjaxResult multiChat(@RequestBody MultiChatRequest request) {
         try {
-            String response = deepSeekService.chatCompletion(request.getMessage(), request.getHistory(), request.getModel());
+            String response = deepSeekService.chatCompletion(request.getMessage(), request.getHistory(), request.getModel(), request.getBaseUrl(), request.getApiKey());
             return AjaxResult.success("操作成功", response);
         } catch (IOException e) {
             logger.error("DeepSeek API调用失败", e);
@@ -69,12 +72,15 @@ public class DeepSeekController extends BaseController {
      */
     @PreAuthorize("@ss.hasPermi('system:deepseek:stream')") // 授予流式聊天的权限
     @GetMapping(value = "/streamChat", produces = "text/event-stream;charset=UTF-8")
-    public SseEmitter streamChat(@RequestParam String message, @RequestParam(required = false) String model) {
+    public SseEmitter streamChat(@RequestParam String message, 
+                                 @RequestParam(required = false) String model,
+                                 @RequestParam(required = false) String baseUrl,
+                                 @RequestParam(required = false) String apiKey) {
         
         // 设置较长的超时时间，比如 60 秒
         SseEmitter emitter = new SseEmitter(60000L);
 
-        deepSeekService.streamChatCompletion(message, null, model, new okhttp3.Callback() {
+        deepSeekService.streamChatCompletion(message, null, model, baseUrl, apiKey, new okhttp3.Callback() {
             @Override
             public void onResponse(Call call, Response okhttpResponse) throws IOException {
                 if (okhttpResponse.isSuccessful()) {
@@ -125,6 +131,8 @@ public class DeepSeekController extends BaseController {
         private String message;
         private List<Map<String, String>> history;
         private String model;
+        private String baseUrl;
+        private String apiKey;
 
         // getter and setter
         public String getMessage() { return message; }
@@ -135,5 +143,11 @@ public class DeepSeekController extends BaseController {
 
         public String getModel() { return model; }
         public void setModel(String model) { this.model = model; }
+
+        public String getBaseUrl() { return baseUrl; }
+        public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
+
+        public String getApiKey() { return apiKey; }
+        public void setApiKey(String apiKey) { this.apiKey = apiKey; }
     }
 }

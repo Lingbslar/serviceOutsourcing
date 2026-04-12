@@ -36,11 +36,21 @@ public class LlmPromptOptimizationController extends BaseController {
         private Long questionId;
         private String initialPrompt;
 
+        private String model;
+        private String baseUrl;
+        private String apiKey;
+
         // Getters and Setters
         public Long getQuestionId() { return questionId; }
         public void setQuestionId(Long questionId) { this.questionId = questionId; }
         public String getInitialPrompt() { return initialPrompt; }
         public void setInitialPrompt(String initialPrompt) { this.initialPrompt = initialPrompt; }
+        public String getModel() { return model; }
+        public void setModel(String model) { this.model = model; }
+        public String getBaseUrl() { return baseUrl; }
+        public void setBaseUrl(String baseUrl) { this.baseUrl = baseUrl; }
+        public String getApiKey() { return apiKey; }
+        public void setApiKey(String apiKey) { this.apiKey = apiKey; }
     }
 
     /**
@@ -67,7 +77,10 @@ public class LlmPromptOptimizationController extends BaseController {
             // 调用业务服务进行 Prompt 优化和多轮评测
             Map<String, Object> result = llmPromptOptimizationService.optimizePrompt(
                     request.getQuestionId(),
-                    request.getInitialPrompt()
+                    request.getInitialPrompt(),
+                    request.getModel(),
+                    request.getBaseUrl(),
+                    request.getApiKey()
             );
 
             // 成功响应

@@ -142,10 +142,10 @@ minio:
   secretKey: 12345678
   bucketName: corpus
 
-#deepseek
+#deepseek (阿里云 DashScope 兼容模式)
 deepseek:
   api:
-    base-url: https://api.deepseek.com/v1
-    key: sk-e8d27b316c18466588d06d9c0eeaaabd
-    model: deepseek-chat
+    base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+    key: sk-bf9a9811873b44ceae4e79422dae99b0
+    model: qwen-plus
     timeout: 100000

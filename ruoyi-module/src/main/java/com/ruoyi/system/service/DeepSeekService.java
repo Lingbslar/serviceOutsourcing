@@ -53,16 +53,30 @@ public class DeepSeekService {
     }
 
     /**
-     * 调用DeepSeek API进行对话 (单次/多轮)
+     * 调用DeepSeek API进行对话 (兼容旧代码)
+     */
+    public String chatCompletion(String message) throws IOException {
+        return chatCompletion(message, null, null, null, null);
+    }
+
+    /**
+     * 调用DeepSeek API进行对话 (兼容旧代码)
      */
     public String chatCompletion(String message, String model) throws IOException {
-        return chatCompletion(message, null, model);
+        return chatCompletion(message, null, model, null, null);
+    }
+
+    /**
+     * 调用DeepSeek API进行对话 (单次/多轮)
+     */
+    public String chatCompletion(String message, String model, String baseUrl, String apiKey) throws IOException {
+        return chatCompletion(message, null, model, baseUrl, apiKey);
     }
 
     /**
      * 带对话历史的聊天
      */
-    public String chatCompletion(String message, List<Map<String, String>> history, String model) throws IOException {
+    public String chatCompletion(String message, List<Map<String, String>> history, String model, String baseUrl, String apiKey) throws IOException {
 
         List<Map<String, String>> messages = buildMessages(message, history);
 
@@ -77,9 +91,12 @@ public class DeepSeekService {
         String jsonBody = JSON.toJSONString(requestBody);
         RequestBody body = RequestBody.create(JSON_MEDIA_TYPE, jsonBody);
 
+        String targetBaseUrl = (baseUrl == null || baseUrl.trim().isEmpty()) ? deepSeekConfig.getBaseUrl() : baseUrl;
+        String targetApiKey = (apiKey == null || apiKey.trim().isEmpty()) ? deepSeekConfig.getKey() : apiKey;
+
         Request request = new Request.Builder()
-                .url(deepSeekConfig.getBaseUrl() + "/chat/completions")
-                .header("Authorization", "Bearer " + deepSeekConfig.getKey())
+                .url(targetBaseUrl + "/chat/completions")
+                .header("Authorization", "Bearer " + targetApiKey)
                 .header("Content-Type", "application/json")
                 .post(body)
                 .build();
@@ -107,6 +124,8 @@ public class DeepSeekService {
     public void streamChatCompletion(String message,
                                      List<Map<String, String>> history,
                                      String model,
+                                     String baseUrl,
+                                     String apiKey,
                                      Callback callback) {
 
         List<Map<String, String>> messages = buildMessages(message, history);
@@ -120,9 +139,12 @@ public class DeepSeekService {
         String jsonBody = JSON.toJSONString(requestBody);
         RequestBody body = RequestBody.create(JSON_MEDIA_TYPE, jsonBody);
 
+        String targetBaseUrl = (baseUrl == null || baseUrl.trim().isEmpty()) ? deepSeekConfig.getBaseUrl() : baseUrl;
+        String targetApiKey = (apiKey == null || apiKey.trim().isEmpty()) ? deepSeekConfig.getKey() : apiKey;
+
         Request request = new Request.Builder()
-                .url(deepSeekConfig.getBaseUrl() + "/chat/completions")
-                .header("Authorization", "Bearer " + deepSeekConfig.getKey())
+                .url(targetBaseUrl + "/chat/completions")
+                .header("Authorization", "Bearer " + targetApiKey)
                 .post(body)
                 .build();
 

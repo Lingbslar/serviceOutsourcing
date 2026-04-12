@@ -44,10 +44,15 @@
 
         <div class="chat-model-select">
           <label>模型选择:</label>
-          <el-select v-model="selectedModel" size="mini" placeholder="请选择模型" style="width: 150px">
-            <el-option label="DeepSeek Chat" value="deepseek-chat"></el-option>
-            <el-option label="DeepSeek Reasoner" value="deepseek-reasoner"></el-option>
+          <el-select v-model="selectedConfigIndex" @change="handleConfigChange" size="mini" placeholder="请选择API节点" style="width: 180px">
+            <el-option
+              v-for="(config, index) in apiConfigs"
+              :key="index"
+              :label="config.name + ' (' + config.model + ')'"
+              :value="index">
+            </el-option>
           </el-select>
+          <el-button type="text" size="mini" icon="el-icon-setting" @click="goToConfig" style="margin-left: 10px;">管理配置</el-button>
         </div>
 
         <el-button
@@ -78,17 +83,50 @@ export default {
       currentMessage: "",
       // 对话历史记录：包含 role ('user'/'assistant') 和 content (string)
       chatHistory: [
-        { role: 'assistant', content: '你好！我是 DeepSeek AI 助手，请问有什么可以帮您的？' }
+        { role: 'assistant', content: '你好！我是 阿里云通义千问 AI 助手，请问有什么可以帮您的？' }
       ],
       // 当前选中的对话模式：'single', 'multi', 'stream'
       chatMode: 'multi',
-      // 当前选中的模型
-      selectedModel: 'deepseek-chat',
+      // 动态加载的 API 配置列表
+      apiConfigs: [],
+      // 当前选中的配置索引
+      selectedConfigIndex: 0,
       // 是否正在发送请求/等待响应
       isSending: false,
     };
   },
+  created() {
+    this.loadConfigs();
+  },
   methods: {
+    loadConfigs() {
+      const saved = localStorage.getItem('deepseek_api_configs');
+      if (saved) {
+        this.apiConfigs = JSON.parse(saved);
+      } else {
+        // 提供默认值
+        this.apiConfigs = [
+          {
+            name: '默认通义千问 (后端)',
+            model: 'qwen-plus',
+            baseUrl: '',
+            apiKey: ''
+          }
+        ];
+        localStorage.setItem('deepseek_api_configs', JSON.stringify(this.apiConfigs));
+      }
+      this.selectedConfigIndex = 0;
+    },
+    goToConfig() {
+      // 假设配置页面注册路由为 /system/deepseek/config
+      this.$router.push('/system/deepseek/config');
+    },
+    handleConfigChange() {
+      this.$modal.msgSuccess("已切换至节点: " + this.apiConfigs[this.selectedConfigIndex].name);
+    },
+    currentConfig() {
+      return this.apiConfigs[this.selectedConfigIndex] || {};
+    },
     /** 消息发送主函数 */
     async handleSend() {
       const message = this.currentMessage.trim();
@@ -128,7 +166,8 @@ export default {
       this.chatHistory.push({ role: 'assistant', content: '...' });
       this.scrollToEnd();
 
-      const response = await singleChat(message, this.selectedModel);
+      const config = this.currentConfig();
+      const response = await singleChat(message, config.model, config.baseUrl, config.apiKey);
 
       // 替换占位符为实际内容
       this.chatHistory.pop();
@@ -150,10 +189,13 @@ export default {
           content: msg.content
         }));
 
+      const config = this.currentConfig();
       const requestData = {
         message: message, // 当前消息
         history: historyForApi, // 历史记录
-        model: this.selectedModel // 选中的模型
+        model: config.model, // 选中的模型
+        baseUrl: config.baseUrl,
+        apiKey: config.apiKey
       };
 
       // 添加一个临时的 AI 回答占位符
@@ -175,10 +217,16 @@ export default {
       // ⚠️ 【重要说明】: 流式对话的完整实现需要后端接口 /system/deepseek/streamChat 保持连接，并以 SSE 格式返回数据。
       // 在实际项目中，您需要确保前端能够通过 `EventSource` 或 `fetch` API 持续接收数据。
 
-      // 加上 Token 参数，解决 EventSource 无法发送 Header 的问题
+      const config = this.currentConfig();
       let urlStr = `/system/deepseek/streamChat?message=${encodeURIComponent(message)}&Authorization=${getToken()}`;
-      if (this.selectedModel) {
-        urlStr += `&model=${encodeURIComponent(this.selectedModel)}`;
+      if (config.model) {
+        urlStr += `&model=${encodeURIComponent(config.model)}`;
+      }
+      if (config.baseUrl) {
+        urlStr += `&baseUrl=${encodeURIComponent(config.baseUrl)}`;
+      }
+      if (config.apiKey) {
+        urlStr += `&apiKey=${encodeURIComponent(config.apiKey)}`;
       }
       const url = process.env.VUE_APP_BASE_API + urlStr;
 

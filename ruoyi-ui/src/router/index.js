@@ -87,6 +87,19 @@ export const constantRoutes = [
         meta: { title: '个人中心', icon: 'user' }
       }
     ]
+  },
+  {
+    path: '/system/deepseek/config',
+    component: Layout,
+    hidden: true,
+    children: [
+      {
+        path: '',
+        component: () => import('@/views/system/deepseek/config/index'),
+        name: 'DeepSeekConfig',
+        meta: { title: 'API节点与模型配置', activeMenu: '/system/deepseek/chat' }
+      }
+    ]
   }
 ]
 

@@ -30,6 +30,22 @@ public class MinioTemplate {
     @Autowired
     private MinioClient minioClient;
 
+    public String getBucketName() {
+        return bucketName;
+    }
+
+    public void setBucketName(String bucketName) {
+        this.bucketName = bucketName;
+    }
+
+    public MinioClient getMinioClient() {
+        return minioClient;
+    }
+
+    public void setMinioClient(MinioClient minioClient) {
+        this.minioClient = minioClient;
+    }
+
 
 
     /**
@@ -38,8 +54,7 @@ public class MinioTemplate {
      * @param bucketName
      * @return
      */
-    @SneakyThrows
-    public Boolean existBucket(String bucketName) {
+    public Boolean existBucket(String bucketName) throws Exception {
         boolean exist = minioClient.bucketExists(BucketExistsArgs.builder().bucket(bucketName).build());
         if (!exist) {
             return false;
@@ -54,8 +69,7 @@ public class MinioTemplate {
      * @param bucketName
      * @return
      */
-    @SneakyThrows
-    public void makeBucket(String bucketName) {
+    public void makeBucket(String bucketName) throws Exception {
         minioClient.makeBucket(MakeBucketArgs.builder().bucket(bucketName).build());
     }
 
@@ -67,8 +81,7 @@ public class MinioTemplate {
      * @return
      * @throws Exception
      */
-    @SneakyThrows
-    public void putObject(String objectName, MultipartFile file) {
+    public void putObject(String objectName, MultipartFile file) throws Exception {
 
         //判断 桶是否存在
         boolean flag = existBucket(bucketName);
@@ -91,8 +104,7 @@ public class MinioTemplate {
      * @return
      * @throws Exception
      */
-    @SneakyThrows
-    public boolean removeObject(String objectName) {
+    public boolean removeObject(String objectName) throws Exception {
         boolean flag = existBucket(bucketName);
         if (flag) {
             RemoveObjectArgs args = RemoveObjectArgs.builder()
@@ -112,8 +124,7 @@ public class MinioTemplate {
      * @return
      * @throws Exception
      */
-    @SneakyThrows
-    public ObjectStat getMessage(String objectName) {
+    public ObjectStat getMessage(String objectName) throws Exception {
         boolean flag = existBucket(bucketName);
         if (flag) {
             ObjectStat statObject = minioClient.statObject(StatObjectArgs.builder()
@@ -131,8 +142,7 @@ public class MinioTemplate {
      * @param objectName
      * @return
      */
-    @SneakyThrows
-    public String getObjectUrl(String objectName) {
+    public String getObjectUrl(String objectName) throws Exception {
         Boolean flag = existBucket(bucketName);
         String url = "";
         if (flag) {
@@ -194,8 +204,7 @@ public class MinioTemplate {
      *
      * @return 包含对象信息的列表，其中 key "objectName" 为文件在MinIO中的唯一标识符
      */
-    @SneakyThrows
-    public List<Map<String, Object>> listObjects() {
+    public List<Map<String, Object>> listObjects() throws Exception {
         // 判断桶是否存在
         if (!existBucket(bucketName)) {
             return Collections.emptyList(); // 如果桶不存在，返回空列表

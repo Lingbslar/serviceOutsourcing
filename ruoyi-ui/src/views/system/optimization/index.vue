@@ -20,7 +20,7 @@
             <el-button
               type="primary"
               icon="el-icon-magic-stick"
-              @click="handleStartOptimization"
+              @click="openModelSelectDialog"
               :disabled="loading"
             >
               启动 Prompt 优化评测
@@ -116,6 +116,29 @@
 
     </el-card>
 
+    <!-- 选择模型节点的对话框 -->
+    <el-dialog title="选择评测模型" :visible.sync="modelSelectDialogVisible" width="450px" append-to-body>
+      <el-form label-width="100px">
+        <el-form-item label="API 节点">
+          <el-select v-model="selectedConfigIndex" placeholder="请选择API节点" style="width: 100%">
+            <el-option
+              v-for="(config, index) in apiConfigs"
+              :key="index"
+              :label="config.name + ' (' + config.model + ')'"
+              :value="index">
+            </el-option>
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="text" size="mini" icon="el-icon-setting" @click="goToConfig">前往管理模型配置</el-button>
+        </el-form-item>
+      </el-form>
+      <div slot="footer" class="dialog-footer">
+        <el-button type="primary" @click="confirmModelSelection" :loading="loading">确 定</el-button>
+        <el-button @click="modelSelectDialogVisible = false">取 消</el-button>
+      </div>
+    </el-dialog>
+
   </div>
 
 </template>
@@ -132,6 +155,9 @@ export default {
     return {
       loading: false,
       activeTab: 'summary',
+      modelSelectDialogVisible: false,
+      apiConfigs: [],
+      selectedConfigIndex: 0,
 
       // 存储用户输入的参数
       inputParams: {
@@ -164,22 +190,55 @@ export default {
       return this.optimizationData.optimizationHistory.slice(-6);
     }
   },
+  created() {
+    this.loadConfigs();
+  },
   methods: {
-    /** 启动 Prompt 优化流程 */
-    handleStartOptimization() {
+    loadConfigs() {
+      const saved = localStorage.getItem('deepseek_api_configs');
+      if (saved) {
+        this.apiConfigs = JSON.parse(saved);
+      } else {
+        this.apiConfigs = [
+          { name: '默认通义千问 (后端)', model: 'qwen-plus', baseUrl: '', apiKey: '' }
+        ];
+      }
+      this.selectedConfigIndex = 0;
+    },
+    goToConfig() {
+      this.$router.push('/system/deepseek/config');
+      this.modelSelectDialogVisible = false;
+    },
+    openModelSelectDialog() {
       this.$refs.inputForm.validate(valid => {
         if (valid) {
-          this.loading = true;
-          startAndGetOptimizationReport(this.inputParams).then(response => {
-            this.optimizationData = response.data;
-            this.$modal.msgSuccess(response.msg || "优化启动成功并获取结果！");
-            this.activeTab = 'summary'; // 切换到总结页
-          }).catch(error => {
-            this.$modal.msgError(error.msg || "优化启动失败，请检查后端服务");
-          }).finally(() => {
-            this.loading = false;
-          });
+          this.loadConfigs(); // 重新加载以防用户在另一页面修改了
+          this.modelSelectDialogVisible = true;
         }
+      });
+    },
+    confirmModelSelection() {
+      this.modelSelectDialogVisible = false;
+      this.handleStartOptimization();
+    },
+    /** 启动 Prompt 优化流程 */
+    handleStartOptimization() {
+      const config = this.apiConfigs[this.selectedConfigIndex];
+      if (config) {
+        this.inputParams.model = config.model;
+        this.inputParams.baseUrl = config.baseUrl;
+        this.inputParams.apiKey = config.apiKey;
+      }
+      
+      this.loading = true;
+      startAndGetOptimizationReport(this.inputParams).then(response => {
+        this.optimizationData = response.data;
+        this.$modal.msgSuccess(response.msg || "优化启动成功并获取结果！");
+        this.activeTab = 'summary'; // 切换到总结页
+      }).catch(error => {
+        this.$modal.msgError(error.msg || "优化启动失败，请检查后端服务");
+      }).finally(() => {
+        this.loading = false;
       });
     },
 

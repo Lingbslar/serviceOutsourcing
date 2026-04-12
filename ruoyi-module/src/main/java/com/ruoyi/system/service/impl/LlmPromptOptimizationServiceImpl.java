@@ -143,7 +143,7 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
      * 封装完整的评测、计分和记录过程。
      * 使用 ILlmEvaluationService 中的具体评测方法。
      */
-    private LlmEvaluationResponse runFullEvaluation(LlmEvaluationQuestion question, String corePrompt, String attemptType, int promptIndex) throws Exception {
+    private LlmEvaluationResponse runFullEvaluation(LlmEvaluationQuestion question, String corePrompt, String attemptType, int promptIndex, String model, String baseUrl, String apiKey) throws Exception {
         // 1. 格式化RAG Prompt
         String fullPrompt = formatRAGPrompt(question, corePrompt);
 
@@ -158,8 +158,8 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
         try {
             // 注意：这里需要确保 DeepSeekService.chatCompletion 能正确处理两个请求并返回结果
             // 实际应用中可能需要串行调用两次或使用批量接口
-            shortAnswer = deepSeekService.chatCompletion(shortAnswerPrompt);
-            longAnswer = deepSeekService.chatCompletion(longAnswerPrompt);
+            shortAnswer = deepSeekService.chatCompletion(shortAnswerPrompt, model, baseUrl, apiKey);
+            longAnswer = deepSeekService.chatCompletion(longAnswerPrompt, model, baseUrl, apiKey);
         } catch (IOException e) {
             System.err.println("DeepSeek 回答调用失败: " + e.getMessage());
         }
@@ -210,7 +210,7 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
      * @param initialPrompt 初始Prompt
      * @return 候选Prompt列表
      */
-    private List<String> generateCandidatePrompts(LlmEvaluationQuestion question, String initialPrompt) throws IOException {
+    private List<String> generateCandidatePrompts(LlmEvaluationQuestion question, String initialPrompt, String model, String baseUrl, String apiKey) throws IOException {
         String optimizationPrompt = "你是一个优秀的Prompt工程师。请根据以下问题和初始指令，生成 " + INITIAL_ATTEMPTS +
                 " 个不同的优化版本Prompt，旨在提高LLM回答的准确度和详细度。请严格以JSON数组格式输出，不要添加任何额外文本：\n" +
                 "问题主题: " + question.getQuestionTopic() + "\n" +
@@ -223,7 +223,7 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
                 "  ...\n" +
                 "]";
 
-        String jsonResult = deepSeekService.chatCompletion(optimizationPrompt);
+        String jsonResult = deepSeekService.chatCompletion(optimizationPrompt, model, baseUrl, apiKey);
 
         // 解析JSON结果
         List<String> candidatePrompts = new ArrayList<>();
@@ -262,14 +262,14 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
      * 对指定问题进行Prompt优化和多轮评测。
      */
     @Override
-    public Map<String, Object> optimizePrompt(Long questionId, String initialPrompt) throws Exception {
+    public Map<String, Object> optimizePrompt(Long questionId, String initialPrompt, String model, String baseUrl, String apiKey) throws Exception {
         LlmEvaluationQuestion question = llmEvaluationQuestionService.selectLlmEvaluationQuestionByQuestionId(questionId);
         if (question == null) {
             throw new IllegalArgumentException("未找到 ID 为 " + questionId + " 的评测问题。");
         }
 
         // 1. 生成候选 Prompt 列表
-        List<String> candidatePrompts = generateCandidatePrompts(question, initialPrompt);
+        List<String> candidatePrompts = generateCandidatePrompts(question, initialPrompt, model, baseUrl, apiKey);
         List<Map<String, Object>> optimizationHistory = new ArrayList<>();
 
         String bestPrompt = initialPrompt;
@@ -288,7 +288,10 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
                     question,
                     currentPrompt,
                     "Optimization_Trial",
-                    attemptIndex
+                    attemptIndex,
+                    model,
+                    baseUrl,
+                    apiKey
             );
 
             BigDecimal score = response.getFinalAverageScore();
@@ -319,7 +322,10 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
                     question,
                     bestPrompt,
                     "Final_ReEval",
-                    reEvalIndex
+                    reEvalIndex,
+                    model,
+                    baseUrl,
+                    apiKey
             );
             reEvalScores.add(response.getFinalAverageScore());
 

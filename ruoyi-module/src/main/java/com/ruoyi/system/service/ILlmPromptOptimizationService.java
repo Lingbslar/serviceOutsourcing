@@ -21,5 +21,5 @@ public interface ILlmPromptOptimizationService {
      * @return 包含优化历史和最终稳定得分的结果Map
      * @throws Exception 如果操作失败
      */
-    Map<String, Object> optimizePrompt(Long questionId, String initialPrompt) throws Exception;
+    Map<String, Object> optimizePrompt(Long questionId, String initialPrompt, String model, String baseUrl, String apiKey) throws Exception;
 }
