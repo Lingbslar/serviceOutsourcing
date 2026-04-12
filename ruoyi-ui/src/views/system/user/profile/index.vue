@@ -1,7 +1,7 @@
 <template>
   <div class="app-container">
-    <el-row :gutter="20">
-      <el-col :span="6" :xs="24">
+    <el-row type="flex" justify="center">
+      <el-col :span="10" :xs="24">
         <el-card class="box-card">
           <div slot="header" class="clearfix">
             <span>个人信息</span>
@@ -39,47 +39,25 @@
           </div>
         </el-card>
       </el-col>
-      <el-col :span="18" :xs="24">
-        <el-card>
-          <div slot="header" class="clearfix">
-            <span>基本资料</span>
-          </div>
-          <el-tabs v-model="selectedTab">
-            <el-tab-pane label="基本资料" name="userinfo">
-              <userInfo :user="user" />
-            </el-tab-pane>
-            <el-tab-pane label="修改密码" name="resetPwd">
-              <resetPwd />
-            </el-tab-pane>
-          </el-tabs>
-        </el-card>
-      </el-col>
     </el-row>
   </div>
 </template>
 
 <script>
 import userAvatar from "./userAvatar"
-import userInfo from "./userInfo"
-import resetPwd from "./resetPwd"
 import { getUserProfile } from "@/api/system/user"
 
 export default {
   name: "Profile",
-  components: { userAvatar, userInfo, resetPwd },
+  components: { userAvatar },
   data() {
     return {
       user: {},
       roleGroup: {},
-      postGroup: {},
-      selectedTab: "userinfo"
+      postGroup: {}
     }
   },
   created() {
-    const activeTab = this.$route.params && this.$route.params.activeTab
-    if (activeTab) {
-      this.selectedTab = activeTab
-    }
     this.getUser()
   },
   methods: {

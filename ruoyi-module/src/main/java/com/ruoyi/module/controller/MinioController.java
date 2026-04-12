@@ -18,9 +18,14 @@ import org.springframework.web.multipart.MultipartFile;
 import javax.servlet.http.HttpServletResponse;
 import java.util.List;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.UUID;
 import java.text.SimpleDateFormat;
 import java.util.Date;
+import com.ruoyi.system.domain.BizFileInfo;
+import com.ruoyi.system.service.IBizFileInfoService;
+import com.ruoyi.common.utils.SecurityUtils;
 
 /**
  * MinIO文件上传控制器
@@ -33,6 +38,9 @@ public class MinioController extends BaseController {
 
     @Autowired
     private MinioTemplate minioTemplate;
+
+    @Autowired
+    private IBizFileInfoService bizFileInfoService;
 
     @Value("${minio.url}")
     private String minioBaseUrl;
@@ -49,7 +57,9 @@ public class MinioController extends BaseController {
     @ApiOperation(value = "文件上传", notes = "上传文件到MinIO，返回可直接访问的文件URL")
     public AjaxResult minioUploadFile(
             @ApiParam(name = "file", value = "待上传文件", required = true)
-            @RequestParam("file") MultipartFile file) {
+            @RequestParam("file") MultipartFile file,
+            @ApiParam(name = "customName", value = "自定义文件名", required = false)
+            @RequestParam(value = "customName", required = false) String customName) {
         try {
             if (file.isEmpty()) {
                 return AjaxResult.error("上传失败：请选择待上传的文件");
@@ -70,23 +80,49 @@ public class MinioController extends BaseController {
             // 格式：{date}/business/{UUID}.{ext}，确保路径通用性
             SimpleDateFormat sdf = new SimpleDateFormat("yyyy/MM/dd");
             String datePath = sdf.format(new Date());
-            String uuid = UUID.randomUUID().toString().replace("-", "");
-
-            // 统一路径格式：[日期]/[UUID].[ext]
-            String minioSavePath = datePath + "/" + uuid + fileExt;
+            
+            // 统一路径格式：[日期]/[自定义名或UUID].[ext]
+            String fileNamePart;
+            if (StringUtils.isNotBlank(customName)) {
+                fileNamePart = customName;
+            } else {
+                fileNamePart = UUID.randomUUID().toString().replace("-", "");
+            }
+            String minioSavePath = datePath + "/" + fileNamePart + fileExt;
 
             // 5. 调用MinIO模板上传
             minioTemplate.putObject(minioSavePath, file);
-            System.out.printf("文件上传成功：原文件名=%s，MinIO存储路径=%s%n", originalFileName, minioSavePath);
+            // 6. 保存到数据库同步记录
+            BizFileInfo fileInfo = new BizFileInfo();
+            fileInfo.setObjectName(minioSavePath);
+            
+            // 【优化】：确保 originalName 包含后缀名
+            String finalNameWithExt = StringUtils.isNotBlank(customName) ? customName : originalFileName;
+            if (!finalNameWithExt.toLowerCase().endsWith(fileExt.toLowerCase())) {
+                finalNameWithExt += fileExt;
+            }
+            fileInfo.setOriginalName(finalNameWithExt);
+            
+            fileInfo.setBucketName(minioBucketName);
+            fileInfo.setFileSize(file.getSize());
+            fileInfo.setContentType(file.getContentType());
+            fileInfo.setCreateBy(SecurityUtils.getUsername());
+            fileInfo.setDeptId(SecurityUtils.getDeptId());
+            
+            try {
+                bizFileInfoService.insertBizFileInfo(fileInfo);
+                System.out.println(">>> [写入数据库成功] originalName = " + fileInfo.getOriginalName());
+            } catch (Exception dbEx) {
+                System.err.println(">>> [写入数据库失败] " + dbEx.getMessage());
+            }
 
-            // 6. 构建可直接访问的文件URL
+            // 7. 构建可直接访问的文件URL
             String fileAccessUrl = minioBaseUrl + "/" + minioBucketName + "/" + minioSavePath;
 
-            // 7. 返回结果
+            // 8. 返回结果
             return AjaxResult.success()
-                    .put("originalFileName", originalFileName)
+                    .put("originalName", fileInfo.getOriginalName())
                     .put("minioSavePath", minioSavePath)
-                    // minioSavePath 就是下载/删除/替换所需的 objectName
                     .put("accessUrl", fileAccessUrl);
 
         } catch (Exception e) {
@@ -153,11 +189,29 @@ public class MinioController extends BaseController {
     //----------------------------------------------------
     @PreAuthorize("@ss.hasPermi('module:minio:list')")
     @GetMapping("/list")
-    @ApiOperation(value = "获取文件列表", notes = "获取MinIO存储桶中所有文件的列表，返回MinIO路径(objectName)作为下载标识符")
+    @ApiOperation(value = "获取文件列表", notes = "从数据库获取文件记录，支持显示自定义原始名称")
     public AjaxResult minioListObjects() {
         try {
-            List<Map<String, Object>> objectList = minioTemplate.listObjects();
-            return AjaxResult.success(objectList);
+            // 改为从数据库查询，以便显示存放在 originalName 中的自定义文件名
+            BizFileInfo query = new BizFileInfo();
+            List<BizFileInfo> dbList = bizFileInfoService.selectBizFileInfoList(query);
+            
+            List<Map<String, Object>> resultList = new ArrayList<>();
+            for (BizFileInfo item : dbList) {
+                Map<String, Object> map = new HashMap<>();
+                map.put("fileId", item.getFileId());
+                map.put("objectName", item.getObjectName());
+                map.put("originalName", item.getOriginalName());
+                map.put("size", item.getFileSize());
+                map.put("lastModified", item.getCreateTime()); // 使用创建时间作为显示时间
+                
+                // 动态构建访问 URL
+                String accessUrl = minioBaseUrl + "/" + minioBucketName + "/" + item.getObjectName();
+                map.put("accessUrl", accessUrl);
+                
+                resultList.add(map);
+            }
+            return AjaxResult.success(resultList);
         } catch (Exception e) {
             System.err.printf("获取文件列表失败，错误信息=%s%n", e.getMessage());
             e.printStackTrace();
@@ -176,10 +230,18 @@ public class MinioController extends BaseController {
             @ApiParam(name = "objectName", value = "文件在MinIO中的路径", required = true)
             @RequestParam("objectName") String objectName) {
         try {
+            // 1. 从 MinIO 删除
             boolean success = minioTemplate.removeObject(objectName);
 
             if (success) {
-                return AjaxResult.success("文件删除成功！MinIO路径：" + objectName);
+                // 2. 同步从数据库删除记录
+                BizFileInfo query = new BizFileInfo();
+                query.setObjectName(objectName);
+                List<BizFileInfo> records = bizFileInfoService.selectBizFileInfoList(query);
+                if (records != null && !records.isEmpty()) {
+                    bizFileInfoService.softDeleteBizFileInfoByFileIds(new Long[] { records.get(0).getFileId() });
+                }
+                return AjaxResult.success("文件删除成功并已同步数据库！");
             } else {
                 return AjaxResult.error("文件删除失败，请检查MinIO路径。");
             }

@@ -7,9 +7,12 @@ import request from '@/utils/request'
 
 // 1. 文件上传
 // 对应后端：POST /minio1/upload (使用 FormData)
-export function minioUploadFile(file) {
+export function minioUploadFile(file, customName) {
   const formData = new FormData();
   formData.append('file', file);
+  if (customName) {
+    formData.append('customName', customName);
+  }
   return request({
     url: '/minio1/upload',
     method: 'post',

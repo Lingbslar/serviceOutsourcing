@@ -7,19 +7,30 @@
         <span>文件上传</span>
       </div>
 
-      <el-upload
-        ref="upload"
-        class="upload-demo"
-        action="#"
-        :http-request="handleUploadRequest"
-        :show-file-list="true"
-        :auto-upload="true"
-        :limit="1"
-        :on-exceed="handleExceed"
-      >
-        <el-button slot="trigger" size="small" type="primary" icon="el-icon-upload">选择文件上传</el-button>
-        <div slot="tip" class="el-upload__tip">支持常见文件类型，单个文件大小限制10MB (RuoYi配置)</div>
-      </el-upload>
+      <el-form label-width="100px" style="max-width: 500px">
+        <el-form-item label="自定义名">
+          <el-input v-model="uploadFileName" placeholder="请输入文件名（选填，不含后缀）" clearable @keyup.enter.native="submitUpload">
+            <template slot="append">{{ uploadFileExt }}</template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="选择文件">
+          <el-upload
+            ref="upload"
+            class="upload-demo"
+            action="#"
+            :http-request="handleUploadRequest"
+            :show-file-list="true"
+            :auto-upload="false"
+            :limit="1"
+            :on-exceed="handleExceed"
+            :on-change="handleFileChange"
+          >
+            <el-button slot="trigger" size="small" type="info" icon="el-icon-folder-opened">选择文件</el-button>
+            <el-button style="margin-left: 10px;" size="small" type="primary" icon="el-icon-upload" @click="submitUpload" :disabled="!selectedFile">立即上传</el-button>
+            <div slot="tip" class="el-upload__tip">单个文件大小限制10MB；留空则自动生成UUID名</div>
+          </el-upload>
+        </el-form-item>
+      </el-form>
     </el-card>
 
     <el-card>
@@ -28,19 +39,40 @@
         <el-button style="float: right; padding: 3px 0" type="text" icon="el-icon-refresh" @click="getList">刷新</el-button>
       </div>
 
-      <el-table v-loading="loading" :data="objectList" border>
-        <el-table-column label="文件名" align="left" prop="objectName" :show-overflow-tooltip="true" />
-        <el-table-column label="大小 (KB)" align="center" prop="size" width="100">
+      <el-table v-loading="loading" :data="objectList" border stripe size="medium">
+        <el-table-column label="文件信息" align="left" min-width="300">
           <template slot-scope="scope">
-            {{ (scope.row.size / 1024).toFixed(2) }}
+            <div class="file-info-cell">
+              <div class="file-icon">
+                <i :class="getFileIcon(scope.row.objectName)"></i>
+              </div>
+              <div class="file-texts">
+                <div class="file-name-row">
+                  <span class="main-name">{{ scope.row.originalName || getBaseName(scope.row.objectName) }}</span>
+                  <el-link 
+                    v-if="isImage(scope.row.objectName)" 
+                    type="primary" 
+                    icon="el-icon-view" 
+                    style="margin-left: 10px; font-size: 12px"
+                    @click="handlePreview(scope.row.objectName)"
+                  >预览</el-link>
+                </div>
+                <div class="path-name">📂 {{ getDirName(scope.row.objectName) }}</div>
+              </div>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column label="大小" align="center" width="120">
+          <template slot-scope="scope">
+            <el-tag size="small" type="info">{{ (scope.row.size / 1024).toFixed(1) }} KB</el-tag>
           </template>
         </el-table-column>
         <el-table-column label="最后修改时间" align="center" prop="lastModified" width="180">
           <template slot-scope="scope">
-            <span>{{ parseTime(scope.row.lastModified) }}</span>
+            <span style="color: #666">{{ parseTime(scope.row.lastModified) }}</span>
           </template>
         </el-table-column>
-        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="250">
+        <el-table-column label="操作" align="center" class-name="small-padding fixed-width" width="220">
           <template slot-scope="scope">
             <el-button
               size="mini"
@@ -60,12 +92,20 @@
               size="mini"
               type="text"
               icon="el-icon-delete"
+              style="color: #f56c6c"
               @click="handleDelete(scope.row.objectName)"
               v-hasPermi="['module:minio:remove']"
             >删除</el-button>
           </template>
         </el-table-column>
       </el-table>
+
+      <!-- 图片预览对话框 -->
+      <el-dialog title="图片预览" :visible.sync="previewVisible" width="60%" append-to-body>
+        <div style="text-align: center">
+          <img :src="previewUrl" style="max-width: 100%; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1)" />
+        </div>
+      </el-dialog>
     </el-card>
 
     <el-dialog :title="replaceTitle" :visible.sync="openReplace" width="400px" append-to-body>
@@ -109,6 +149,13 @@ export default {
       replacingObjectName: '',
       replaceFile: null,
       replaceFileList: [],
+      // 新增上传参数
+      uploadFileName: '',
+      uploadFileExt: '',
+      selectedFile: null,
+      // 预览
+      previewVisible: false,
+      previewUrl: ''
     };
   },
   created() {
@@ -129,12 +176,43 @@ export default {
       });
     },
 
+    /** 文件选择状态改变 */
+    handleFileChange(file) {
+      if (file) {
+        this.selectedFile = file.raw;
+        const name = file.name;
+        const dotIndex = name.lastIndexOf('.');
+        if (dotIndex !== -1) {
+          this.uploadFileExt = name.substring(dotIndex);
+          // 默认填充原始文件名（不含后缀）
+          if (!this.uploadFileName) {
+            this.uploadFileName = name.substring(0, dotIndex);
+          }
+        }
+      } else {
+        this.selectedFile = null;
+        this.uploadFileExt = '';
+      }
+    },
+
+    /** 触发上传 */
+    submitUpload() {
+      if (!this.selectedFile) {
+        this.$modal.msgWarning("请先选择一个文件");
+        return;
+      }
+      this.$refs.upload.submit();
+    },
+
     /** 文件上传请求 */
     handleUploadRequest(options) {
       this.$modal.loading("文件上传中...");
-      minioUploadFile(options.file).then(response => {
+      minioUploadFile(options.file, this.uploadFileName).then(response => {
         this.$modal.closeLoading();
         this.$modal.msgSuccess("文件上传成功!");
+        this.uploadFileName = '';
+        this.uploadFileExt = '';
+        this.selectedFile = null;
         this.getList(); // 刷新列表
       }).catch(error => {
         this.$modal.closeLoading();
@@ -216,6 +294,46 @@ export default {
     /** 占位函数，确保 El-Upload 不使用默认的 action */
     handleReplaceRequest() {
       // Do nothing, handled by submitReplace
+    },
+
+    // --- 路径工具函数 ---
+    getBaseName(name) {
+      if (!name) return "";
+      return name.substring(name.lastIndexOf("/") + 1);
+    },
+    getDirName(name) {
+      if (!name || !name.includes("/")) return "根目录";
+      return name.substring(0, name.lastIndexOf("/")).replace(/\//g, " / ");
+    },
+    getFileIcon(name) {
+      const ext = name.substring(name.lastIndexOf(".") + 1).toLowerCase();
+      const map = {
+        'jpg': 'el-icon-picture-outline',
+        'jpeg': 'el-icon-picture-outline',
+        'png': 'el-icon-picture-outline',
+        'gif': 'el-icon-picture-outline',
+        'pdf': 'el-icon-document',
+        'docx': 'el-icon-document',
+        'xlsx': 'el-icon-tickets',
+        'zip': 'el-icon-box',
+        'rar': 'el-icon-box',
+        'txt': 'el-icon-document-remove'
+      };
+      return map[ext] || 'el-icon-document';
+    },
+    isImage(name) {
+      const ext = name.substring(name.lastIndexOf(".") + 1).toLowerCase();
+      return ['jpg', 'jpeg', 'png', 'gif'].includes(ext);
+    },
+    handlePreview(objectName) {
+      // 找到该行对应的 accessUrl
+      const row = this.objectList.find(item => item.objectName === objectName);
+      if (row && row.accessUrl) {
+        this.previewUrl = row.accessUrl;
+        this.previewVisible = true;
+      } else {
+        this.$modal.msgError("无法获取该文件的预览地址");
+      }
     }
   }
 };
@@ -224,5 +342,39 @@ export default {
 <style scoped>
 .mb20 {
   margin-bottom: 20px;
+}
+.file-info-cell {
+  display: flex;
+  align-items: center;
+}
+.file-icon {
+  font-size: 28px;
+  color: #409EFF;
+  margin-right: 15px;
+  background: #f0f7ff;
+  width: 45px;
+  height: 45px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+}
+.file-texts {
+  display: flex;
+  flex-direction: column;
+}
+.file-name-row {
+  display: flex;
+  align-items: center;
+}
+.main-name {
+  font-weight: 600;
+  color: #333;
+  font-size: 14px;
+}
+.path-name {
+  font-size: 11px;
+  color: #999;
+  margin-top: 4px;
 }
 </style>
