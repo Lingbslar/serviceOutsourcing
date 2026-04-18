@@ -66,7 +66,7 @@
     </el-row>
     <el-divider />
     <el-row :gutter="20">
-      <el-col :xs="24" :sm="24" :md="12" :lg="8">
+      <el-col :xs="24" :sm="24" :md="12" :lg="12">
         <el-card class="update-log">
           <div slot="header" class="clearfix">
             <span><i class="el-icon-s-operation"></i> 快捷入口</span>
@@ -91,26 +91,7 @@
         </el-card>
       </el-col>
 
-      <el-col :xs="24" :sm="24" :md="12" :lg="8">
-        <el-card class="update-log">
-          <div slot="header" class="clearfix">
-            <span><i class="el-icon-notebook-1"></i> 项目更新日志</span>
-          </div>
-          <el-collapse accordion v-model="activeName">
-            <el-collapse-item title="v1.0.0 - 2025-12-11 (初始化)" name="1">
-              <ol>
-                <li>集成 MinIO 文件存储服务，支持断点续传与元数据管理。</li>
-                <li>接入 DeepSeek 大模型接口，实现对话与流式响应。</li>
-                <li>新增“大模型评测”模块，支持自定义题库打分。</li>
-                <li>新增“Prompt 优化”工作流。</li>
-                <li>完成系统基础权限与角色配置。</li>
-              </ol>
-            </el-collapse-item>
-          </el-collapse>
-        </el-card>
-      </el-col>
-
-      <el-col :xs="24" :sm="24" :md="12" :lg="8">
+      <el-col :xs="24" :sm="24" :md="12" :lg="12">
         <el-card class="update-log">
           <div slot="header" class="clearfix">
             <span><i class="el-icon-info"></i> 系统说明</span>
@@ -139,8 +120,7 @@ export default {
   data() {
     return {
       // 版本号
-      version: "1.0.0",
-      activeName: "1" // 默认展开第一个日志
+      version: "1.0.0"
     };
   },
   methods: {
