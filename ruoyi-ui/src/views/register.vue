@@ -25,19 +25,19 @@
             v-model="registerForm.username"
             type="text"
             auto-complete="off"
-            placeholder="设置您的账号序列"
+            placeholder="设置您的用户名称"
           >
             <i slot="prefix" class="el-icon-user"></i>
           </el-input>
         </el-form-item>
-        
+
         <!-- 密码 -->
         <el-form-item prop="password">
           <el-input
             v-model="registerForm.password"
             type="password"
             auto-complete="off"
-            placeholder="创建访问密钥"
+            placeholder="创建用户密码"
           >
             <i slot="prefix" class="el-icon-lock"></i>
           </el-input>
@@ -49,7 +49,7 @@
             v-model="registerForm.confirmPassword"
             type="password"
             auto-complete="off"
-            placeholder="确认访问密钥"
+            placeholder="确认用户密码"
             @keyup.enter.native="handleRegister"
           >
             <i slot="prefix" class="el-icon-circle-check"></i>
@@ -88,7 +88,7 @@
            <router-link class="link-type" :to="'/login'">已有许可？立即接入(登录)</router-link>
         </div>
       </el-form>
-      
+
     </div>
     <!-- 底部版权 -->
     <div class="el-register-footer">
@@ -207,7 +207,7 @@ export default {
     height: 200%;
     top: -50%;
     left: -50%;
-    background-image: 
+    background-image:
       linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
       linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
     background-size: 50px 50px;
@@ -353,7 +353,7 @@ export default {
       object-fit: cover;
       opacity: 0.8;
       transition: opacity 0.3s;
-      
+
       &:hover { opacity: 1; }
     }
   }
