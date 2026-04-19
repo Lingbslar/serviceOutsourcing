@@ -4,6 +4,7 @@ import org.apache.commons.lang3.builder.ToStringBuilder;
 import org.apache.commons.lang3.builder.ToStringStyle;
 import com.ruoyi.common.annotation.Excel;
 import com.ruoyi.common.core.domain.BaseEntity;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * MinIO 文件元数据信息对象 biz_file_info
@@ -11,36 +12,45 @@ import com.ruoyi.common.core.domain.BaseEntity;
  * @author ruoyi
  * @date 2025-10-03
  */
+@Schema(description = "MinIO 文件元数据信息对象")
 public class BizFileInfo extends BaseEntity
 {
     private static final long serialVersionUID = 1L;
 
     /** 文件ID */
+    @Schema(description = "文件ID")
     private Long fileId;
 
     /** MinIO 存储路径（UUID.EXT） */
+    @Schema(description = "MinIO 存储路径（UUID.EXT）")
     private String objectName;
 
     /** 文件原始名称（用户上传时的文件名） */
     @Excel(name = "文件原始名称", readConverterExp = "用户上传时的文件名")
+    @Schema(description = "文件原始名称（用户上传时的文件名）")
     private String originalName;
 
     /** MinIO 存储桶名称 */
+    @Schema(description = "MinIO 存储桶名称")
     private String bucketName;
 
     /** 文件大小（字节） */
     @Excel(name = "文件大小", readConverterExp = "字节")
+    @Schema(description = "文件大小（字节）")
     private Long fileSize;
 
     /** 文件 MIME 类型 */
     @Excel(name = "文件 MIME 类型")
+    @Schema(description = "文件 MIME 类型")
     private String contentType;
 
     /** 上传人部门ID */
     @Excel(name = "上传人部门ID")
+    @Schema(description = "上传人部门ID")
     private Long deptId;
 
     /** 删除标志 (0正常 2删除) */
+    @Schema(description = "删除标志 (0正常 2删除)")
     private String delFlag;
 
     /**此处我们假设一个临时的筛选字段 fileTypeFilter*/
@@ -48,6 +58,7 @@ public class BizFileInfo extends BaseEntity
 
 
     /**上传部门筛选 (已在 bizFileInfo 实体中包含 deptId，但为适应前端查询，可以添加一个部门ID数组)*/
+    @Schema(description = "上传部门筛选ID数组")
     private Long[] deptIds;
 
     public void setFileId(Long fileId) 

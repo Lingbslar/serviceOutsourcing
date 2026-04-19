@@ -5,8 +5,9 @@ import javax.servlet.http.HttpServletResponse;
 
 import com.ruoyi.common.utils.MinioTemplate;
 import com.ruoyi.common.utils.SecurityUtils;
-import io.swagger.annotations.ApiOperation;
-import io.swagger.annotations.ApiParam;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,7 @@ import org.springframework.web.multipart.MultipartFile;
  */
 @RestController
 @RequestMapping("/minio")
+@Tag(name = "MinIO 文件元数据信息", description = "MinIO 文件上传及元数据管理接口")
 public class BizFileInfoController extends BaseController
 {
     @Autowired
@@ -48,7 +50,7 @@ public class BizFileInfoController extends BaseController
 
     @PreAuthorize("@ss.hasPermi('minio:file:list')") // 使用更合适的权限标识
     @PostMapping("/list") // 【核心修改点：改为 POST】
-    @ApiOperation(value = "查询文件列表 (JSON)", notes = "支持按类型、时间、部门筛选，使用JSON请求体")
+    @Operation(summary = "查询文件列表 (JSON)", description = "支持按类型、时间、部门筛选，使用JSON请求体")
     public TableDataInfo list(@RequestBody BizFileInfo bizFileInfo) // 【核心修改点：添加 @RequestBody】
     {
         // 1. 开启分页：RuoYi的标准做法
@@ -68,7 +70,7 @@ public class BizFileInfoController extends BaseController
     @PreAuthorize("@ss.hasPermi('minio:file:export')") // 权限标识应改为更符合业务的 'minio:file:export'
     @Log(title = "MinIO 文件元数据信息", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
-    @ApiOperation(value = "导出文件列表", notes = "将列表查询结果导出为 Excel，请求体为JSON")
+    @Operation(summary = "导出文件列表", description = "将列表查询结果导出为 Excel，请求体为JSON")
     public void export(HttpServletResponse response,
                        @RequestBody BizFileInfo bizFileInfo) // 【核心修改点】改为 @RequestBody 接收 JSON
     {
@@ -87,7 +89,7 @@ public class BizFileInfoController extends BaseController
      */
     @PreAuthorize("@ss.hasPermi('minio:file:query')") // 修正权限标识
     @PostMapping(value = "/info") // 【路径修改】避免与 /minio/{id} 冲突，使用 POST 不再是问题，但统一使用 POST /info 更规范
-    @ApiOperation(value = "文件详情与预览 (JSON)", notes = "根据fileId返回文件元数据和预览URL，使用JSON请求体")
+    @Operation(summary = "文件详情与预览 (JSON)", description = "根据fileId返回文件元数据和预览URL，使用JSON请求体")
     public AjaxResult getInfoByJson(@RequestBody BizFileInfo bizFileInfo) // 【核心修改点】使用 @RequestBody 接收 JSON 实体
     {
         // 1. 获取 fileId 并进行校验
@@ -121,11 +123,11 @@ public class BizFileInfoController extends BaseController
      * @param remark 备注信息
      */
     @PostMapping("/upload")
-    @ApiOperation(value = "文件上传与元数据记录", notes = "上传文件到MinIO，自动记录权限信息到MySQL")
+    @Operation(summary = "文件上传与元数据记录", description = "上传文件到MinIO，自动记录权限信息到MySQL")
     public AjaxResult minioUploadFile(
-            @ApiParam(name = "file", value = "待上传文件", required = true)
+            @Parameter(name = "file", description = "待上传文件", required = true)
             @RequestParam("file") MultipartFile file,
-            @ApiParam(name = "remark", value = "文件备注信息", required = false)
+            @Parameter(name = "remark", description = "文件备注信息", required = false)
             @RequestParam(value = "remark", required = false) String remark) {
         try {
             // 1. 基础校验
@@ -198,7 +200,7 @@ public class BizFileInfoController extends BaseController
     @PreAuthorize("@ss.hasPermi('minio:file:edit')")
     @Log(title = "MinIO 文件元数据信息", businessType = BusinessType.UPDATE)
     @PostMapping("/edit")
-    @ApiOperation(value = "修改文件元数据", notes = "使用POST+JSON修改文件的备注等信息，并进行权限校验")
+    @Operation(summary = "修改文件元数据", description = "使用POST+JSON修改文件的备注等信息，并进行权限校验")
     public AjaxResult edit(@RequestBody BizFileInfo bizFileInfo)
     {
         // Controller 层只需传递数据，核心校验和字段过滤全部在 Service 层完成
@@ -212,7 +214,7 @@ public class BizFileInfoController extends BaseController
     @PreAuthorize("@ss.hasPermi('minio:file:remove')")
     @Log(title = "MinIO 文件元数据信息", businessType = BusinessType.DELETE)
     @PostMapping("/remove")
-    @ApiOperation(value = "软删除文件", notes = "使用POST+JSON将文件元数据标记为删除状态，支持批量操作")
+    @Operation(summary = "软删除文件", description = "使用POST+JSON将文件元数据标记为删除状态，支持批量操作")
     public AjaxResult remove(@RequestBody Long[] fileIds)
     {
         if (fileIds == null || fileIds.length == 0) {
@@ -233,7 +235,7 @@ public class BizFileInfoController extends BaseController
     @PreAuthorize("@ss.hasPermi('minio:file:download')")
     @Log(title = "MinIO 文件元数据信息", businessType = BusinessType.EXPORT)
     @PostMapping("/download")
-    @ApiOperation(value = "文件下载", notes = "根据fileId下载MinIO中的对应文件")
+    @Operation(summary = "文件下载", description = "根据fileId下载MinIO中的对应文件")
     public void download(BizFileInfo bizFileInfo, HttpServletResponse response) {
         try {
             Long fileId = bizFileInfo.getFileId();

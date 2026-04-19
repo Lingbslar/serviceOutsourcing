@@ -30,14 +30,14 @@
             <i slot="prefix" class="el-icon-user"></i>
           </el-input>
         </el-form-item>
-        
+
         <!-- 密码 -->
         <el-form-item prop="password">
           <el-input
             v-model="loginForm.password"
             type="password"
             auto-complete="off"
-            placeholder="登录凭证"
+            placeholder=""
             @keyup.enter.native="handleLogin"
           >
             <i slot="prefix" class="el-icon-lock"></i>
@@ -78,7 +78,7 @@
           </el-button>
         </el-form-item>
       </el-form>
-      
+
     </div>
     <!-- 底部版权 -->
     <div class="el-login-footer">
@@ -139,7 +139,7 @@ export default {
       getCodeImg().then(res => {
         this.captchaEnabled = res.captchaEnabled === undefined ? true : res.captchaEnabled
         // 强制显示注册入口 (即使后端配置未开启)
-        this.register = true 
+        this.register = true
         if (this.captchaEnabled) {
           this.codeUrl = "data:image/gif;base64," + res.img
           this.loginForm.uuid = res.uuid
@@ -213,7 +213,7 @@ export default {
     height: 200%;
     top: -50%;
     left: -50%;
-    background-image: 
+    background-image:
       linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px),
       linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
     background-size: 50px 50px;
@@ -359,7 +359,7 @@ export default {
       object-fit: cover;
       opacity: 0.8;
       transition: opacity 0.3s;
-      
+
       &:hover { opacity: 1; }
     }
   }
@@ -371,7 +371,7 @@ export default {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 25px;
-  
+
   ::v-deep .el-checkbox__label {
     color: #94a3b8;
     font-size: 13px;

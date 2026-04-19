@@ -3,31 +3,39 @@ package com.ruoyi.system.domain;
 import java.io.Serializable;
 import java.math.BigDecimal; // 引入 BigDecimal
 import java.util.Map;
+import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
  * 大模型评测响应 DTO
  * 包含AI生成的短回答、长回答，以及生成这些回答所使用的完整 Prompt 和 评测结果。
  */
+@Schema(description = "大模型评测响应 DTO")
 public class LlmEvaluationResponse implements Serializable {
 
     private static final long serialVersionUID = 1L;
 
     /** 短回答内容 */
+    @Schema(description = "短回答内容")
     private String shortAnswer;
 
     /** 长回答内容 */
+    @Schema(description = "长回答内容")
     private String longAnswer;
 
     /** 生成短回答时使用的完整 Prompt */
+    @Schema(description = "生成短回答时使用的完整 Prompt")
     private String shortPrompt;
 
     /** 生成长回答时使用的完整 Prompt */
+    @Schema(description = "生成长回答时使用的完整 Prompt")
     private String longPrompt;
 
     /** 评测结果集合，Key为评测方法名 (如: BLEU, ROUGE)，Value为LLM返回的JSON字符串 */
+    @Schema(description = "评测结果集合 (Key:方法名, Value:JSON字符串)")
     private Map<String, String> evaluationResults;
 
     /** 最终平均评测得分 (BLEU, ROUGE, CharF, BERTScore的平均值) */
+    @Schema(description = "最终平均评测得分")
     private BigDecimal finalAverageScore;
 
     // 默认构造函数

@@ -9,7 +9,11 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 // 导入权限和日志注解
 import com.ruoyi.common.annotation.Log;
@@ -21,6 +25,7 @@ import com.ruoyi.common.enums.BusinessType;
  */
 @RestController
 @RequestMapping("/system/llm/evaluation")
+@Tag(name = "大模型评测", description = "大模型评测相关接口，支持 AI 回答生成")
 // 1. 模块访问权限控制：用户需要 'system:llm:evaluation:list' 权限才能访问此模块的接口
 @PreAuthorize("@ss.hasPermi('system:llm:evaluation:list')")
 public class LlmEvaluationController extends BaseController {
@@ -40,11 +45,12 @@ public class LlmEvaluationController extends BaseController {
     // 3. 操作日志记录：记录用户执行 AI 评测生成操作
     @Log(title = "AI评测生成", businessType = BusinessType.OTHER)
     @GetMapping("/generateAnswer")
+    @Operation(summary = "根据问题ID生成AI回答", description = "提取文档和问题内容，调用大模型生成短回答和长回答")
     public AjaxResult generateAnswer(
-            @RequestParam Long questionId,
-            @RequestParam(required = false) String model,
-            @RequestParam(required = false) String baseUrl,
-            @RequestParam(required = false) String apiKey) {
+            @Parameter(description = "待评测问题的ID", required = true) @RequestParam Long questionId,
+            @Parameter(description = "模型名称") @RequestParam(required = false) String model,
+            @Parameter(description = "API基础地址") @RequestParam(required = false) String baseUrl,
+            @Parameter(description = "API密钥") @RequestParam(required = false) String apiKey) {
         try {
             LlmEvaluationResponse response = llmEvaluationService.evaluateQuestion(questionId, model, baseUrl, apiKey);
 

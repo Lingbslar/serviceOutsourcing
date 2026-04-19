@@ -10,6 +10,10 @@ import okhttp3.Call;
 import okhttp3.Response;
 import com.ruoyi.common.annotation.Log; // 导入日志注解
 import com.ruoyi.common.enums.BusinessType; // 导入业务类型枚举
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.tags.Tag;
 
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
@@ -24,6 +28,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 @RestController
 @RequestMapping("/system/deepseek")
+@Tag(name = "DeepSeek AI对话", description = "提供基于 DeepSeek 的单次、多轮及流式对话功能")
 // 整个模块的访问权限，通常用于模块展示或基础功能访问
 @PreAuthorize("@ss.hasPermi('system:deepseek:list')")
 public class DeepSeekController extends BaseController {
@@ -37,10 +42,11 @@ public class DeepSeekController extends BaseController {
     @PreAuthorize("@ss.hasPermi('system:deepseek:chat')") // 授予单次聊天的权限
     @Log(title = "DeepSeek AI对话", businessType = BusinessType.OTHER) // 记录非CRUD操作日志
     @PostMapping("/chat")
-    public AjaxResult chat(@RequestParam String message, 
-                           @RequestParam(required = false) String model,
-                           @RequestParam(required = false) String baseUrl,
-                           @RequestParam(required = false) String apiKey) {
+    @Operation(summary = "单次对话接口", description = "向大模型发送单条消息并获取即时响应")
+    public AjaxResult chat(@Parameter(description = "对话消息内容", required = true) @RequestParam String message, 
+                           @Parameter(description = "模型名称") @RequestParam(required = false) String model,
+                           @Parameter(description = "API基础地址") @RequestParam(required = false) String baseUrl,
+                           @Parameter(description = "API密钥") @RequestParam(required = false) String apiKey) {
         try {
             String response = deepSeekService.chatCompletion(message, model, baseUrl, apiKey);
             return AjaxResult.success("操作成功", response);
@@ -56,6 +62,7 @@ public class DeepSeekController extends BaseController {
     @PreAuthorize("@ss.hasPermi('system:deepseek:multichat')") // 授予多轮聊天的权限
     @Log(title = "DeepSeek AI多轮对话", businessType = BusinessType.OTHER)
     @PostMapping("/multiChat")
+    @Operation(summary = "多轮对话接口", description = "带历史记录的对话接口，维持对话上下文")
     public AjaxResult multiChat(@RequestBody MultiChatRequest request) {
         try {
             String response = deepSeekService.chatCompletion(request.getMessage(), request.getHistory(), request.getModel(), request.getBaseUrl(), request.getApiKey());
@@ -72,12 +79,13 @@ public class DeepSeekController extends BaseController {
      */
     // @PreAuthorize("@ss.hasPermi('system:deepseek:stream')") // 暂时注释权限校验以排除权限配置干扰
     @RequestMapping(value = "/streamChat", method = {RequestMethod.GET, RequestMethod.POST}, produces = "text/event-stream;charset=UTF-8")
+    @Operation(summary = "流式对话接口 (SSE)", description = "以 Server-Sent Events 方式返回大模型生成的文本流")
     public SseEmitter streamChat(@RequestBody(required = false) MultiChatRequest postRequest,
-                                 @RequestParam(required = false) String message, 
-                                 @RequestParam(required = false) String historyJson,
-                                 @RequestParam(required = false) String model,
-                                 @RequestParam(required = false) String baseUrl,
-                                 @RequestParam(required = false) String apiKey) {
+                                 @Parameter(description = "对话消息内容") @RequestParam(required = false) String message, 
+                                 @Parameter(description = "JSON格式的历史记录") @RequestParam(required = false) String historyJson,
+                                 @Parameter(description = "模型名称") @RequestParam(required = false) String model,
+                                 @Parameter(description = "API基础地址") @RequestParam(required = false) String baseUrl,
+                                 @Parameter(description = "API密钥") @RequestParam(required = false) String apiKey) {
         
         System.out.println(">>> 收到流式对话请求: message=" + (postRequest != null ? postRequest.getMessage() : message));
         
@@ -153,11 +161,17 @@ public class DeepSeekController extends BaseController {
     }
 
     // 请求参数类
+    @Schema(description = "多轮对话请求实体")
     public static class MultiChatRequest implements Serializable { // 建议实现 Serializable
+        @Schema(description = "当前发送的消息内容", required = true)
         private String message;
+        @Schema(description = "历史对话上下文")
         private List<Map<String, String>> history;
+        @Schema(description = "指定使用的模型名称")
         private String model;
+        @Schema(description = "覆盖默认的API基础地址")
         private String baseUrl;
+        @Schema(description = "覆盖默认的API密钥")
         private String apiKey;
 
         // getter and setter
