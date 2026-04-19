@@ -71,8 +71,7 @@ public class BizFileInfoController extends BaseController
     @Log(title = "MinIO 文件元数据信息", businessType = BusinessType.EXPORT)
     @PostMapping("/export")
     @Operation(summary = "导出文件列表", description = "将列表查询结果导出为 Excel，请求体为JSON")
-    public void export(HttpServletResponse response,
-                       @RequestBody BizFileInfo bizFileInfo) // 【核心修改点】改为 @RequestBody 接收 JSON
+    public void export(HttpServletResponse response, BizFileInfo bizFileInfo)
     {
         // 1. 查询列表：该方法在 Service 层 (selectBizFileInfoList) 必须带有 @DataScope，
         // 以确保导出的数据只包含当前用户有权限（部门及下属）查看的文件。

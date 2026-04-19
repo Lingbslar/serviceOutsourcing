@@ -39,7 +39,28 @@
         <el-button style="float: right; padding: 3px 0" type="text" icon="el-icon-refresh" @click="getList">刷新</el-button>
       </div>
 
-      <el-table v-loading="loading" :data="objectList" border stripe size="medium">
+      <!-- 搜索筛选区域 -->
+      <el-form :inline="true" size="small" class="mb20">
+        <el-form-item label="文件名">
+          <el-input v-model="searchName" placeholder="请输入文件名关键词" clearable @keyup.enter.native="handleSearch" />
+        </el-form-item>
+        <el-form-item label="文件类型">
+          <el-select v-model="searchType" placeholder="选择文件类型" clearable>
+            <el-option label="图片" value="image" />
+            <el-option label="文档" value="document" />
+            <el-option label="压缩包" value="archive" />
+            <el-option label="文本" value="text" />
+            <el-option label="可执行文件" value="exe" />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" icon="el-icon-search" @click="handleSearch">搜索</el-button>
+          <el-button icon="el-icon-refresh" @click="handleResetSearch">重置</el-button>
+          <el-button type="warning" icon="el-icon-download" @click="handleExportExcel">导出Excel</el-button>
+        </el-form-item>
+      </el-form>
+
+      <el-table v-loading="loading" :data="filteredList" border stripe size="medium">
         <el-table-column label="文件信息" align="left" min-width="300">
           <template slot-scope="scope">
             <div class="file-info-cell">
@@ -142,6 +163,9 @@ export default {
     return {
       loading: false,
       objectList: [],
+      // 搜索筛选
+      searchName: '',
+      searchType: '',
       // 替换功能相关
       openReplace: false,
       replaceLoading: false,
@@ -157,6 +181,41 @@ export default {
       previewVisible: false,
       previewUrl: ''
     };
+  },
+  computed: {
+    /** 根据搜索条件过滤后的文件列表 */
+    filteredList() {
+      let list = this.objectList;
+      // 按文件名筛选
+      if (this.searchName) {
+        const keyword = this.searchName.toLowerCase();
+        list = list.filter(item => {
+          const name = (item.originalName || item.objectName || '').toLowerCase();
+          return name.includes(keyword);
+        });
+      }
+      // 按文件类型筛选
+      if (this.searchType) {
+        list = list.filter(item => {
+          const ext = (item.objectName || '').substring((item.objectName || '').lastIndexOf('.') + 1).toLowerCase();
+          switch (this.searchType) {
+            case 'image':
+              return ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'svg', 'webp'].includes(ext);
+            case 'document':
+              return ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx'].includes(ext);
+            case 'archive':
+              return ['zip', 'rar', '7z', 'tar', 'gz'].includes(ext);
+            case 'text':
+              return ['txt', 'csv', 'log', 'md', 'json', 'xml', 'yml', 'yaml'].includes(ext);
+            case 'exe':
+              return ['exe', 'msi', 'bat', 'sh'].includes(ext);
+            default:
+              return true;
+          }
+        });
+      }
+      return list;
+    }
   },
   created() {
     this.getList();
@@ -174,6 +233,55 @@ export default {
         this.$modal.msgError("文件列表加载失败");
         this.loading = false;
       });
+    },
+
+    /** 搜索按钮 */
+    handleSearch() {
+      // filteredList 是 computed 属性，会自动响应
+    },
+
+    /** 重置搜索 */
+    handleResetSearch() {
+      this.searchName = '';
+      this.searchType = '';
+    },
+
+    /** 导出 Excel */
+    handleExportExcel() {
+      const data = this.filteredList;
+      if (!data || data.length === 0) {
+        this.$modal.msgWarning("当前列表没有数据，无法导出");
+        return;
+      }
+
+      // 构建 CSV 内容（兼容中文的 Excel 格式）
+      const BOM = '\uFEFF';
+      const header = ['文件名称', '存储路径', '文件大小(KB)', '最后修改时间'];
+      const rows = data.map(item => {
+        const name = item.originalName || this.getBaseName(item.objectName);
+        const path = item.objectName || '';
+        const size = (item.size / 1024).toFixed(1);
+        const time = this.parseTime(item.lastModified) || '';
+        // CSV 中对包含逗号/引号的内容用双引号包裹
+        return [
+          '"' + name.replace(/"/g, '""') + '"',
+          '"' + path.replace(/"/g, '""') + '"',
+          size,
+          '"' + time + '"'
+        ].join(',');
+      });
+
+      const csvContent = BOM + header.join(',') + '\n' + rows.join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `MinIO文件列表_${new Date().getTime()}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      this.$modal.msgSuccess("导出成功！");
     },
 
     /** 文件选择状态改变 */
@@ -231,7 +339,7 @@ export default {
       this.download('minio1/download', {
         objectName: objectName
       }, fileName)
-    }, // <-- 修复点：确保这里有逗号
+    },
 
     /** 文件删除 */
     handleDelete(objectName) {
