@@ -62,7 +62,7 @@
         <!-- 记住密码和注册 -->
         <div class="form-actions">
           <el-checkbox v-model="loginForm.rememberMe">自动登入序列</el-checkbox>
-          <router-link v-if="register" class="link-type" :to="'/register'">开启新序列(注册)</router-link>
+<!--          <router-link v-if="register" class="link-type" :to="'/register'">开启新序列(注册)</router-link>-->
         </div>
 
         <!-- 提交按钮 -->
