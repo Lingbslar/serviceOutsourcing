@@ -123,62 +123,6 @@
         </el-row>
       </el-card>
 
-      <el-card class="box-card chat-area-premium" :body-style="{ padding: '0' }">
-        <div slot="header" class="chat-header">
-          <i class="el-icon-cpu"></i>
-          <span>AI 评测助手</span>
-          <el-select v-model="overrideModel" size="mini" placeholder="切换模型" style="margin-left: auto; width: 140px; background: rgba(255,255,255,0.2)" filterable>
-            <el-option-group label="DeepSeek">
-              <el-option label="DeepSeek-V3" value="deepseek-chat" />
-              <el-option label="DeepSeek-R1 (推理)" value="deepseek-reasoner" />
-            </el-option-group>
-            <el-option-group label="通义千问">
-              <el-option label="Qwen-Plus" value="qwen-plus" />
-              <el-option label="Qwen-Max" value="qwen-max" />
-              <el-option label="Qwen-Turbo" value="qwen-turbo" />
-              <el-option label="Qwen-Long" value="qwen-long" />
-            </el-option-group>
-          </el-select>
-          <el-button type="text" size="mini" style="color: white; margin-left:10px" icon="el-icon-refresh" @click="chatHistory=[]">刷新</el-button>
-          <el-button type="text" size="mini" style="color: white" icon="el-icon-close" @click="isListView = true">退出</el-button>
-        </div>
-        
-        <div class="chat-wrapper">
-          <div class="chat-history" ref="chatHistory">
-            <div v-for="(msg, index) in chatHistory" :key="index" :class="['message-item', msg.role]">
-              <div class="avatar">
-                 <i :class="msg.role === 'user' ? 'el-icon-user' : 'el-icon-cpu'"></i>
-              </div>
-              <div class="content-bubble shadow-sm">
-                <div class="role-label">{{ msg.role === 'user' ? '您' : 'AI 助手' }}</div>
-                <div class="text" v-html="formatMessage(msg.content)"></div>
-              </div>
-            </div>
-            <div v-if="streamingText" class="message-item assistant">
-              <div class="avatar"><i class="el-icon-cpu"></i></div>
-              <div class="content-bubble streaming">
-                <div class="role-label">AI 助手</div>
-                <div class="text" v-html="formatMessage(streamingText)"></div>
-              </div>
-            </div>
-          </div>
-          
-          <div class="chat-input-wrapper">
-            <el-input
-              v-model="userMessage"
-              type="textarea"
-              :rows="2"
-              placeholder="对评测结果有疑问？继续追问 AI..."
-              @keyup.enter.native="handleChatStreamSend"
-              :disabled="isStreaming"
-            ></el-input>
-            <div class="input-actions">
-               <el-button type="primary" icon="el-icon-s-promotion" @click="handleChatStreamSend" :loading="isStreaming">发送</el-button>
-               <el-button icon="el-icon-refresh" @click="chatHistory = []" size="mini">重置对话</el-button>
-            </div>
-          </div>
-        </div>
-      </el-card>
     </div>
 
     <el-dialog :title="detailTitle" :visible.sync="openDetail" width="800px" append-to-body>
@@ -242,7 +186,7 @@
 </template>
 
 <script>
-import { listQuestionForEvaluation, generateAnswerAndEvaluate, multiTurnChat } from '@/api/system/llm/evaluation'
+import { listQuestionForEvaluation, generateAnswerAndEvaluate } from '@/api/system/llm/evaluation'
 import { listModelConfigDecrypted } from '@/api/system/modelConfig'
 import { getToken } from '@/utils/auth'
 
@@ -277,12 +221,7 @@ export default {
         finalAverageScore: null
       },
 
-      // 多轮对话数据
-      chatHistory: [],
-      userMessage: '',
-      chatLoading: false,
-      isStreaming: false,
-      streamingText: '',
+
 
       // 模型选择
       modelSelectDialogVisible: false,
@@ -388,7 +327,6 @@ export default {
       this.currentQuestion = row
       this.isListView = false // 切换到评测对话视图
       this.evaluationResult = {} // 清空上次结果
-      this.chatHistory = [] // 清空对话历史
 
       // 1. 发起 AI 评测请求
       this.$modal.loading("正在调用大模型进行生成和评测...");
@@ -404,15 +342,6 @@ export default {
         this.evaluationResult = response.data
         this.$modal.closeLoading();
         this.$modal.msgSuccess("评测结果获取成功!");
-
-        // 初始化对话历史，加入评测背景信息
-        const coreQuestion = row.questionContent || 'N/A';
-        this.chatHistory.push({ role: 'user', content: coreQuestion });
-        this.chatHistory.push({ 
-          role: 'assistant', 
-          content: `我是您的评测助手（当前使用模型：${this.overrideModel}）。基于您的提问，系统已生成初始回答，综合得分为 **${this.evaluationResult.finalAverageScore}**。您可以针对右侧的具体指标细节向我提问。` 
-        });
-
       }).catch(() => {
         this.$modal.closeLoading();
         this.$modal.msgError("评测失败，请检查服务连接!");
@@ -426,98 +355,7 @@ export default {
       this.modelSelectDialogVisible = false;
     },
 
-    /** 流式对话发送 ⚡️ 修复：改用 fetch 以支持 Authorization Header */
-    async handleChatStreamSend() {
-      if (!this.userMessage.trim() || this.isStreaming) return;
 
-      const userMsg = this.userMessage.trim();
-      this.chatHistory.push({ role: 'user', content: userMsg });
-      this.userMessage = '';
-      this.isStreaming = true;
-      this.streamingText = '';
-      
-      this.scrollToBottom();
-
-      const config = this.apiConfigs[this.selectedConfigIndex] || {};
-      const baseUrl = process.env.VUE_APP_BASE_API;
-      
-      const history = this.chatHistory.slice(0, -1).map(msg => ({
-        role: msg.role === 'user' ? 'user' : 'assistant',
-        content: msg.content
-      }));
-
-      try {
-        const response = await fetch(`${baseUrl}/system/deepseek/streamChat`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': 'Bearer ' + getToken()
-          },
-          body: JSON.stringify({
-            message: userMsg,
-            history: history,
-            model: this.overrideModel,
-            baseUrl: config.baseUrl,
-            apiKey: config.apiKey
-          })
-        });
-
-        if (!response.ok) throw new Error('网络响应异常: ' + response.status);
-
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          
-          const chunk = decoder.decode(value, { stream: true });
-          const lines = chunk.split('\n');
-          
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const dataStr = line.substring(6).trim();
-              if (dataStr === '[DONE]') {
-                this.chatHistory.push({ role: 'assistant', content: this.streamingText });
-                this.streamingText = '';
-                this.isStreaming = false;
-                this.scrollToBottom();
-                return;
-              }
-              try {
-                const data = JSON.parse(dataStr);
-                const text = (data.choices && data.choices[0].delta && data.choices[0].delta.content) || data.content || '';
-                this.streamingText += text;
-                this.scrollToBottom();
-              } catch (e) {
-                // 非 JSON 忽略
-              }
-            }
-          }
-        }
-      } catch (e) {
-        console.error("Stream Error:", e);
-        this.$modal.msgError("对话失败: " + e.message);
-      } finally {
-        this.isStreaming = false;
-      }
-    },
-
-    /** 滚动聊天记录到底部 */
-    scrollToBottom() {
-      this.$nextTick(() => {
-        const chatArea = this.$refs.chatHistory;
-        if (chatArea) {
-          chatArea.scrollTop = chatArea.scrollHeight;
-        }
-      });
-    },
-
-    /** 格式化消息内容 (简单处理换行) */
-    formatMessage(content) {
-      if (!content) return '';
-      return content.replace(/\n/g, '<br>');
-    },
 
     /** 格式化指标名称 */
     getMetricName(key) {
@@ -634,110 +472,5 @@ export default {
   text-shadow: 0 2px 4px rgba(64, 158, 255, 0.2);
 }
 
-/* Premium Chat Styles */
-.chat-area-premium {
-  margin-top: 25px;
-  border-radius: 12px;
-  overflow: hidden;
-  border: none;
-  background: rgba(255, 255, 255, 0.9);
-  backdrop-filter: blur(10px);
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-}
-.chat-header {
-  background: linear-gradient(135deg, #409eff 0%, #36d1dc 100%);
-  color: white;
-  padding: 12px 20px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-weight: bold;
-}
-.chat-wrapper {
-  display: flex;
-  flex-direction: column;
-  height: 500px;
-}
-.chat-history {
-  flex: 1;
-  overflow-y: auto;
-  padding: 20px;
-  background-image: radial-gradient(#f0f2f5 1px, transparent 1px);
-  background-size: 20px 20px;
-}
-.message-item {
-  display: flex;
-  margin-bottom: 20px;
-  animation: fadeIn 0.3s ease;
-}
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.message-item.user {
-  flex-direction: row-reverse;
-}
-.avatar {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: #f0f2f5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 20px;
-  flex-shrink: 0;
-}
-.message-item.user .avatar {
-  background: #ecf5ff;
-  color: #409eff;
-  margin-left: 12px;
-}
-.message-item.assistant .avatar {
-  background: #f0f9eb;
-  color: #67c23a;
-  margin-right: 12px;
-}
-.content-bubble {
-  max-width: 75%;
-  padding: 12px 16px;
-  border-radius: 4px 16px 16px 16px;
-  position: relative;
-}
-.message-item.user .content-bubble {
-  background: #409eff;
-  color: white;
-  border-radius: 16px 4px 16px 16px;
-}
-.message-item.assistant .content-bubble {
-  background: white;
-  border: 1px solid #ebeef5;
-}
-.role-label {
-  font-size: 11px;
-  margin-bottom: 4px;
-  opacity: 0.8;
-}
-.text {
-  font-size: 14px;
-  line-height: 1.6;
-}
-.streaming::after {
-  content: '|';
-  animation: blink 1s infinite;
-}
-@keyframes blink {
-  50% { opacity: 0; }
-}
-.chat-input-wrapper {
-  padding: 20px;
-  background: white;
-  border-top: 1px solid #ebeef5;
-}
-.input-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: 10px;
-}
+
 </style>
