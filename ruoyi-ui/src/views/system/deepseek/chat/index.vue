@@ -71,8 +71,8 @@
 </template>
 
 <script>
-// 引入 API 文件
 import { singleChat, multiChat } from "@/api/system/deepseek";
+import { listModelConfigDecrypted } from "@/api/system/modelConfig";
 import { getToken } from "@/utils/auth";
 
 export default {
@@ -100,28 +100,21 @@ export default {
   },
   methods: {
     loadConfigs() {
-      const saved = localStorage.getItem('deepseek_api_configs');
-      if (saved) {
-        this.apiConfigs = JSON.parse(saved);
-      } else {
-        // 提供默认值
-        this.apiConfigs = [
-          {
-            name: '阿里云 (Qwen)',
-            model: 'qwen-plus',
-            baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
-            apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0'
-          },
-          {
-            name: 'DeepSeek 官方',
-            model: 'deepseek-chat',
-            baseUrl: 'https://api.deepseek.com/v1',
-            apiKey: 'sk-36c6537064a8405da56e9dc895dfd271'
-          }
-        ];
-        localStorage.setItem('deepseek_api_configs', JSON.stringify(this.apiConfigs));
-      }
-      this.selectedConfigIndex = 0;
+      listModelConfigDecrypted({ status: '0' }).then(response => {
+        const list = response.data || [];
+        this.apiConfigs = list.map(item => ({
+          configId: item.configId,
+          name: item.configName,
+          model: item.modelName,
+          baseUrl: item.baseUrl,
+          apiKey: item.apiKey
+        }));
+        if (this.apiConfigs.length > 0) {
+          this.selectedConfigIndex = 0;
+        }
+      }).catch(() => {
+        this.$modal.msgError('加载模型配置失败');
+      });
     },
     goToConfig() {
       // 假设配置页面注册路由为 /system/deepseek/config

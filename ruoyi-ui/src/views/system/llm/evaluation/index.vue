@@ -243,6 +243,7 @@
 
 <script>
 import { listQuestionForEvaluation, generateAnswerAndEvaluate, multiTurnChat } from '@/api/system/llm/evaluation'
+import { listModelConfigDecrypted } from '@/api/system/modelConfig'
 import { getToken } from '@/utils/auth'
 
 export default {
@@ -348,23 +349,28 @@ export default {
       this.openDetail = true;
     },
 
-    /** 预测按钮操作 - 修改为先选择模型 */
+    /** 预测按钮操作 - 从数据库加载模型配置 */
     handlePredict(row) {
       this.predictedRow = row;
-      const saved = localStorage.getItem('deepseek_api_configs');
-      if (saved) {
-        this.apiConfigs = JSON.parse(saved);
-      } else {
-        this.apiConfigs = [
-          { name: '阿里 Qwen-Plus (默认)', model: 'qwen-plus', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0' },
-          { name: '阿里 Qwen-Max (最强)', model: 'qwen-max', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0' },
-          { name: 'DeepSeek Chat (V3)', model: 'deepseek-chat', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-36c6537064a8405da56e9dc895dfd271' },
-          { name: 'DeepSeek Reasoner (R1)', model: 'deepseek-reasoner', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-36c6537064a8405da56e9dc895dfd271' }
-        ];
-      }
-      this.selectedConfigIndex = 0;
-      this.overrideModel = this.apiConfigs[0].model;
-      this.modelSelectDialogVisible = true;
+      listModelConfigDecrypted({ status: '0' }).then(response => {
+        const list = response.data || [];
+        this.apiConfigs = list.map(item => ({
+          configId: item.configId,
+          name: item.configName,
+          model: item.modelName,
+          baseUrl: item.baseUrl,
+          apiKey: item.apiKey
+        }));
+        if (this.apiConfigs.length === 0) {
+          this.$modal.msgWarning('暂无可用的模型配置，请先前往管理页面添加');
+          return;
+        }
+        this.selectedConfigIndex = 0;
+        this.overrideModel = this.apiConfigs[0].model;
+        this.modelSelectDialogVisible = true;
+      }).catch(() => {
+        this.$modal.msgError('加载模型配置失败');
+      });
     },
 
     /** 节点选后同步更新模型型号 */

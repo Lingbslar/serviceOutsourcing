@@ -148,6 +148,7 @@
 <script>
 // JavaScript/Vue 逻辑部分保持不变
 import { startAndGetOptimizationReport, getOptimizationReportById } from '@/api/system/llm/optimization';
+import { listModelConfigDecrypted } from '@/api/system/modelConfig';
 
 export default {
   name: "LlmOptimizationReport",
@@ -196,19 +197,22 @@ export default {
   },
   methods: {
     loadConfigs() {
-      const saved = localStorage.getItem('deepseek_api_configs');
-      if (saved) {
-        this.apiConfigs = JSON.parse(saved);
-      } else {
-        this.apiConfigs = [
-          { name: '阿里 Qwen-Plus (默认)', model: 'qwen-plus', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0' },
-          { name: '阿里 Qwen-Max (最强)', model: 'qwen-max', baseUrl: 'https://dashscope.aliyuncs.com/compatible-mode/v1', apiKey: 'sk-bf9a9811873b44ceae4e79422dae99b0' },
-          { name: 'DeepSeek Chat (V3)', model: 'deepseek-chat', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-36c6537064a8405da56e9dc895dfd271' },
-          { name: 'DeepSeek Reasoner (R1)', model: 'deepseek-reasoner', baseUrl: 'https://api.deepseek.com/v1', apiKey: 'sk-36c6537064a8405da56e9dc895dfd271' }
-        ];
-      }
-      this.selectedConfigIndex = 0;
-      this.overrideModel = this.apiConfigs[0].model;
+      listModelConfigDecrypted({ status: '0' }).then(response => {
+        const list = response.data || [];
+        this.apiConfigs = list.map(item => ({
+          configId: item.configId,
+          name: item.configName,
+          model: item.modelName,
+          baseUrl: item.baseUrl,
+          apiKey: item.apiKey
+        }));
+        if (this.apiConfigs.length > 0) {
+          this.selectedConfigIndex = 0;
+          this.overrideModel = this.apiConfigs[0].model;
+        }
+      }).catch(() => {
+        this.$modal.msgError('加载模型配置失败');
+      });
     },
     /** 节点选后同步更新模型选项 */
     onConfigChange(index) {
