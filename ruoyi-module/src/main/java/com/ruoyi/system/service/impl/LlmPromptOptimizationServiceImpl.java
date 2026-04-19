@@ -43,6 +43,9 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
     @Autowired
     private ILlmEvaluationService llmEvaluationService;
 
+    @Autowired
+    private com.ruoyi.framework.config.DeepSeekConfig deepSeekConfig;
+
     // JSON 解析器实例
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -105,12 +108,16 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
      */
     private void saveEvaluationRecord(LlmEvaluationQuestion question, LlmEvaluationResponse llmResponse,
                                       Map<String, String> evaluationResults, BigDecimal finalScore,
-                                      String attemptType, int promptIndex) {
+                                      String attemptType, int promptIndex, String model) {
         BizLlmEvaluationRecord record = new BizLlmEvaluationRecord();
 
         // 设置评测任务信息
         record.setTaskName("Prompt优化评测 - QID:" + question.getQuestionId() + " - " + attemptType + " #" + promptIndex);
-        record.setModelName("DeepSeek");
+        
+        // 修复：使用传入的模型名称，如果为空则使用配置的默认值
+        String actualModelName = (model != null && !model.isEmpty()) ? model : deepSeekConfig.getModel();
+        record.setModelName(actualModelName);
+        
         record.setEvaluationMethod("BLEU, ROUGE, CharF, BERTScore 平均得分");
         record.setFinalScore(finalScore);
         record.setIsPromptTuned("1");
@@ -246,7 +253,7 @@ public class LlmPromptOptimizationServiceImpl implements ILlmPromptOptimizationS
         response.setFinalAverageScore(finalAverageScore);
 
         // 6. 保存记录
-        saveEvaluationRecord(question, response, evaluationResults, finalAverageScore, attemptType, promptIndex);
+        saveEvaluationRecord(question, response, evaluationResults, finalAverageScore, attemptType, promptIndex, model);
 
         return response;
     }

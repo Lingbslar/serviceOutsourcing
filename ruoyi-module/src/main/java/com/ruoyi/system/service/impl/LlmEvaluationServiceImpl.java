@@ -34,6 +34,9 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
     @Autowired
     private IBizLlmEvaluationRecordService bizLlmEvaluationRecordService;
 
+    @Autowired
+    private com.ruoyi.framework.config.DeepSeekConfig deepSeekConfig;
+
     private final ObjectMapper objectMapper = new ObjectMapper();
 
     /**
@@ -111,10 +114,14 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
     }
 
     @Override
-    public void saveEvaluationRecord(LlmEvaluationQuestion question, LlmEvaluationResponse response, Map<String, String> evaluationResults, BigDecimal finalScore) {
+    public void saveEvaluationRecord(LlmEvaluationQuestion question, LlmEvaluationResponse response, Map<String, String> evaluationResults, BigDecimal finalScore, String model) {
         BizLlmEvaluationRecord record = new BizLlmEvaluationRecord();
         record.setTaskName("LLM单问题评测 - QID:" + question.getQuestionId());
-        record.setModelName("DeepSeek (Local Eval)");
+        
+        // 修复：使用传入的模型名称，如果为空则使用配置的默认值
+        String actualModelName = (model != null && !model.isEmpty()) ? model : deepSeekConfig.getModel();
+        record.setModelName(actualModelName);
+        
         record.setEvaluationMethod("Local NLP Metrics");
         record.setFinalScore(finalScore);
         record.setIsPromptTuned("1");
@@ -176,7 +183,7 @@ public class LlmEvaluationServiceImpl implements ILlmEvaluationService {
         resp.setEvaluationResults(results);
         resp.setFinalAverageScore(finalScore);
 
-        saveEvaluationRecord(question, resp, results, finalScore);
+        saveEvaluationRecord(question, resp, results, finalScore, model);
         return resp;
     }
 

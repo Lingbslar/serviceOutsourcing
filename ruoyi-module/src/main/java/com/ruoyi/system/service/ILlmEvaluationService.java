@@ -80,5 +80,5 @@ public interface ILlmEvaluationService {
      * @param evaluationResults 评测结果JSON Map
      * @param finalScore        最终平均分数
      */
-    void saveEvaluationRecord(LlmEvaluationQuestion question, LlmEvaluationResponse response, Map<String, String> evaluationResults, BigDecimal finalScore);
+    void saveEvaluationRecord(LlmEvaluationQuestion question, LlmEvaluationResponse response, Map<String, String> evaluationResults, BigDecimal finalScore, String model);
 }
