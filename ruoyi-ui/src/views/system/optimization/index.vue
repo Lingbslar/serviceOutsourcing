@@ -45,13 +45,22 @@
 
             <el-row :gutter="20" class="score-display">
               <el-col :span="6">
-                <el-statistic title="最终稳定得分" :value="optimizationData.finalStableScore" suffix="分"></el-statistic>
+                <el-statistic title="最终稳定得分" :value="optimizationData.finalStableScore || 0" suffix="分"></el-statistic>
               </el-col>
               <el-col :span="6">
-                <el-statistic title="最佳 Prompt 索引" :value="optimizationData.bestPromptIndex"></el-statistic>
+                <el-statistic title="最佳 Prompt 索引" :value="optimizationData.bestPromptIndex || 0"></el-statistic>
               </el-col>
               <el-col :span="6">
-                <el-statistic title="初始 Prompt" :value="optimizationData.initialPrompt" :formatter="formatInitialPrompt"></el-statistic>
+                <div class="el-statistic">
+                  <div class="head"><span class="title">初始 Prompt</span></div>
+                  <div class="con">
+                    <el-tooltip class="item" effect="dark" :content="optimizationData.initialPrompt" placement="top">
+                      <span class="value clickable-text">
+                        {{ formatInitialPrompt(optimizationData.initialPrompt) }}
+                      </span>
+                    </el-tooltip>
+                  </div>
+                </div>
               </el-col>
               <el-col :span="6">
                 <el-statistic title="问题 ID" :value="optimizationData.questionId"></el-statistic>
@@ -108,7 +117,6 @@
               readonly
               class="prompt-box model-output"
             ></el-input>
-
           </div>
         </el-tab-pane>
 
@@ -116,7 +124,6 @@
 
     </el-card>
 
-    <!-- 选择模型节点的对话框 -->
     <el-dialog title="选择评测模型" :visible.sync="modelSelectDialogVisible" width="450px" append-to-body>
       <el-form label-width="100px">
         <el-form-item label="API 节点">
@@ -140,13 +147,9 @@
     </el-dialog>
 
   </div>
-
 </template>
 
-
-
 <script>
-// JavaScript/Vue 逻辑部分保持不变
 import { startAndGetOptimizationReport, getOptimizationReportById } from '@/api/system/llm/optimization';
 import { listModelConfigDecrypted } from '@/api/system/modelConfig';
 
@@ -161,7 +164,6 @@ export default {
       selectedConfigIndex: 0,
       overrideModel: '',
 
-      // 存储用户输入的参数
       inputParams: {
         questionId: 1,
         initialPrompt: "What motivated Zhao Wei to found WeTech?",
@@ -171,10 +173,8 @@ export default {
         initialPrompt: [{ required: true, message: "初始 Prompt 不能为空", trigger: "blur" }],
       },
 
-      // 报告数据结构
       optimizationData: {},
 
-      // 模拟的 model_output_result 结构（作为示例数据）
       mockModelOutputTemplate: {
         "Motivation": "Primarily driven by the philosophy of 'doing well by doing good,' merging his lifelong passion for environmentalism with technological innovation. His goal was to prove that profit and planetary protection are not mutually exclusive.",
         "Professional_Background": "Zhao Wei's experience in diverse tech firms exposed him to the industry's significant resource consumption. This led him to believe that technology could be a force for **environmental stewardship** rather than just consumption.",
@@ -185,10 +185,8 @@ export default {
     };
   },
   computed: {
-    /** 计算属性：获取最新的六条历史记录 (用于 Tab 2-7) */
     latestOptimizationRecords() {
       if (!this.optimizationData.optimizationHistory) return [];
-      // 确保只返回最新的 6 条记录
       return this.optimizationData.optimizationHistory.slice(-6);
     }
   },
@@ -214,7 +212,6 @@ export default {
         this.$modal.msgError('加载模型配置失败');
       });
     },
-    /** 节点选后同步更新模型选项 */
     onConfigChange(index) {
       this.overrideModel = this.apiConfigs[index].model;
     },
@@ -225,7 +222,7 @@ export default {
     openModelSelectDialog() {
       this.$refs.inputForm.validate(valid => {
         if (valid) {
-          this.loadConfigs(); // 重新加载以防用户在另一页面修改了
+          this.loadConfigs();
           this.modelSelectDialogVisible = true;
         }
       });
@@ -234,33 +231,39 @@ export default {
       this.modelSelectDialogVisible = false;
       this.handleStartOptimization();
     },
-    /** 启动 Prompt 优化流程 */
     handleStartOptimization() {
       const config = this.apiConfigs[this.selectedConfigIndex];
+      const currentPrompt = this.inputParams.initialPrompt;
+
       if (config) {
-        this.inputParams.model = this.overrideModel; // 使用选择的具体模型
+        this.inputParams.model = this.overrideModel;
         this.inputParams.baseUrl = config.baseUrl;
         this.inputParams.apiKey = config.apiKey;
       }
-      
+
       this.loading = true;
       startAndGetOptimizationReport(this.inputParams).then(response => {
-        this.optimizationData = response.data;
-        this.$modal.msgSuccess(response.msg || "优化启动成功并获取结果！");
-        this.activeTab = 'summary'; // 切换到总结页
+        // 使用解构赋值确保响应式
+        this.optimizationData = {
+          ...response.data,
+          initialPrompt: response.data.initialPrompt || currentPrompt
+        };
+        this.$modal.msgSuccess(response.msg || "优化启动成功！");
+        this.activeTab = 'summary';
       }).catch(error => {
-        this.$modal.msgError(error.msg || "优化启动失败，请检查后端服务");
+        this.$modal.msgError(error.msg || "优化启动失败");
       }).finally(() => {
         this.loading = false;
       });
     },
-
-    /** 加载模拟报告数据 */
     handleLoadMockReport() {
       this.loading = true;
-      // 使用模拟 API 获取数据
+      const casePrompt = "What motivated Zhao Wei to found WeTech?";
+
       getOptimizationReportById(1).then(response => {
-        this.optimizationData = response.data;
+        // 强制合并数据，确保 Vue 监听到变化
+        this.optimizationData = Object.assign({}, response.data, { initialPrompt: casePrompt });
+        this.inputParams.initialPrompt = casePrompt;
         this.$modal.msgSuccess(response.msg || "加载示例报告成功！");
         this.activeTab = 'summary';
       }).catch(error => {
@@ -269,38 +272,29 @@ export default {
         this.loading = false;
       });
     },
-
-    /** 格式化初始 Prompt，只显示前几个词 */
     formatInitialPrompt(value) {
       if (!value) return 'N/A';
-      return value.length > 20 ? value.substring(0, 20) + '...' : value;
+      const str = String(value);
+      return str.length > 15 ? str.substring(0, 15) + '...' : str;
     },
-
-    /** 根据分数范围返回 Tag 类型 */
     scoreType(score) {
       const s = parseFloat(score);
       if (s >= 80) return 'success';
       if (s >= 70) return 'warning';
       return 'info';
     },
-
-    /** 获取历史记录 Tab 的标签名称 */
     getTabLabel(record, index) {
-      const pageNum = index + 2; // 第二页到第七页
+      const pageNum = index + 2;
       const typeText = record.type === 'Optimization_Trial' ? '尝试' : '复评';
       return `第${pageNum}页: ${typeText}${record.promptIndex} (${record.averageScore}分)`;
     },
-
-    /** 模拟获取 model_output_result，并格式化为 JSON 字符串 */
     getMockModelOutput(record) {
-      // 这里的逻辑保持不变，用于展示 biz_llm_evaluation_record.model_output_result 格式
       const outputObject = {
         record_id: this.optimizationData.questionId + '-' + record.promptIndex,
         prompt_type: record.type,
         prompt_score: record.averageScore,
-        model_output_result: this.mockModelOutputTemplate // 引用模拟的对象
+        model_output_result: this.mockModelOutputTemplate
       };
-
       return `【这是模拟从 biz_llm_evaluation_record 表中 model_output_result 字段获取的数据】\n\n` +
         JSON.stringify(outputObject.model_output_result, null, 2);
     }
@@ -308,14 +302,12 @@ export default {
 };
 </script>
 
-
 <style lang="scss" scoped>
-// 🚀 修复 SassError：将 `/deep/` 替换为 `::v-deep` 并移除空格
 .llm-optimization-container {
   min-height: calc(100vh - 84px);
   padding: 20px;
 }
-.box-card::v-deep .el-card__header { /* 修正此处 */
+.box-card::v-deep .el-card__header {
   font-size: 20px;
   font-weight: bold;
   color: #303133;
@@ -352,17 +344,22 @@ export default {
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.05);
   }
 }
+.clickable-text {
+  cursor: pointer;
+  color: #409eff;
+  text-decoration: underline;
+  font-weight: bold;
+  font-size: 14px;
+}
 .prompt-box {
   margin-bottom: 20px;
-
-  &.best::v-deep textarea { /* 修正此处 */
+  &.best::v-deep textarea {
     background-color: #f0f9eb;
     color: #67c23a;
     font-weight: bold;
     font-size: 14px;
   }
-
-  &.model-output::v-deep textarea { /* 修正此处 */
+  &.model-output::v-deep textarea {
     background-color: #fcf6e9;
     font-family: Consolas, monospace;
     font-size: 12px;

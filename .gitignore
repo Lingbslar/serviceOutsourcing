@@ -38,6 +38,9 @@ nbdist/
 
 ######################################################################
 # Others
+
+# Large SQL dump (too large for GitHub)
+sql/ruoyi005.sql
 *.log
 *.xml.versionsBackup
 *.swp
